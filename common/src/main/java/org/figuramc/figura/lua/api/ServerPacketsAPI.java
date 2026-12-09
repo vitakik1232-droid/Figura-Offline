@@ -83,7 +83,9 @@ public class ServerPacketsAPI {
             LuaFunction listener = runtime.serverPackets.getListener(id);
             if (listener != null) {
                 FiguraBuffer buffer = new FiguraBuffer(avatar);
-                buffer.writeBytes(data);
+                for (byte value : data) {
+                    buffer.write(value & 0xFF);
+                }
                 buffer.setPosition(0);
                 runtime.run(listener, avatar.tick, buffer);
             }
