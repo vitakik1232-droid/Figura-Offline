@@ -3,8 +3,7 @@
   "minVersion": "0.8",
   "package": "org.figuramc.figura.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": [
-  ],
+  "mixins": [],
   "client": [
     "MinecraftAccesor",
     "AABBInvoker",
@@ -91,9 +90,12 @@
     "sound.ChannelHandleMixin",
     "sound.SoundEngineMixin",
     "sound.SoundManagerAccessor",
-    "sound.SubtitleOverlayMixin"
+    "sound.SubtitleOverlayMixin",
+    "ServerDataMixin",
+    "gui.EditServerScreenMixin"
   ],
   "server": [
+    "network.server.PlayerListMixin"
   ],
   "injectors": {
     "defaultRequire": 1
