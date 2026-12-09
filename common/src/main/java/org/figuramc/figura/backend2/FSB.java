@@ -247,8 +247,10 @@ public abstract class FSB {
                 list.add(new Pair<>(hashPair.hash().toString(), new Pair<>(avatar.left(), user.id)));
             }
         }
-        user.loadData(list, new Pair<>(packet.prideBadges(), new BitSet()));
+        // Mark the data as FSB-backed before loadData() requests the avatar payload.
+        // Otherwise NetworkStuff.getAvatar() may try the cloud backend / reject offline UUIDs.
         user.fromFSB(true);
+        user.loadData(list, new Pair<>(packet.prideBadges(), new BitSet()));
     }
 
     public abstract void sendPacket(Packet packet);
