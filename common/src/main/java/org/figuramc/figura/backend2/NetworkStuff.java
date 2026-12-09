@@ -345,48 +345,21 @@ public class NetworkStuff {
 
     // TODO: multiple modes of upload (Backend, FSB, Backend + FSB)
     public static void uploadAvatar(Avatar avatar, Destination destination) {
-        if (avatar == null || avatar.nbt == null)
+        if (avatar == null || avatar.nbt == null || !fsb().connected() || !destination.allowFSB())
             return;
 
         String id = avatar.id == null || true ? "avatar" : avatar.id; //TODO - profile screen
 
-
-
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             NbtIo.writeCompressed(avatar.nbt, baos);
+            byte[] data = baos.toByteArray();
 
-            if (destination.allowFSB()) {
-                fsb().uploadAvatar(id, baos.toByteArray());
-                hashesAwaitingUpload.add(getHash(baos.toByteArray()));
-            }
-
-            if (destination.allowBackend()) {
-                queueString(Util.NIL_UUID, api -> api.uploadAvatar(id, baos.toByteArray()), (code, data) -> {
-                    responseDebug("uploadAvatar", code, data);
-
-                    if (code == 200) {
-                        //TODO - profile screen
-                        if (!destination.allowFSB()) {
-                            // use uploaded main backend only if not also uploading to FSB
-                            equipAvatar(List.of(Pair.of(avatar.owner, id)));
-                            AvatarManager.localUploaded = true;
-                        }
-                    }
-
-                    //feedback
-                    switch (code) {
-                        case 200 -> FiguraToast.sendToast(FiguraText.of("backend.upload_success"));
-                        case 413 -> FiguraToast.sendToast(FiguraText.of("backend.upload_too_big"), FiguraToast.ToastType.ERROR);
-                        case 507 -> FiguraToast.sendToast(FiguraText.of("backend.upload_too_many"), FiguraToast.ToastType.ERROR);
-                        default -> FiguraToast.sendToast(FiguraText.of("backend.upload_error"), FiguraToast.ToastType.ERROR);
-                    }
-                });
-                uploadRate.use();
-            }
+            fsb().uploadAvatar(id, data);
+            hashesAwaitingUpload.add(getHash(data));
             baos.close();
         } catch (Exception e) {
-            FiguraMod.LOGGER.error("", e);
+            FiguraMod.LOGGER.error("Failed to upload avatar through FSB", e);
         }
     }
 
@@ -399,23 +372,11 @@ public class NetworkStuff {
     }
 
     public static void deleteAvatar(String avatar, Destination destination) {
+        if (!fsb().connected() || !destination.allowFSB())
+            return;
+
         String id = avatar == null || true ? "avatar" : avatar; //TODO - profile screen
-
-        if (destination.allowFSB()) {
-            fsb().deleteAvatar(id);
-        }
-
-        if (destination.allowBackend()) {
-            queueString(Util.NIL_UUID, api -> api.deleteAvatar(id), (code, data) -> {
-                responseDebug("deleteAvatar", code, data);
-
-                switch (code) {
-                    case 200 -> FiguraToast.sendToast(FiguraText.of("backend.delete_success"));
-                    case 404 -> FiguraToast.sendToast(FiguraText.of("backend.avatar_not_found"), FiguraToast.ToastType.ERROR);
-                    default -> FiguraToast.sendToast(FiguraText.of("backend.delete_error"), FiguraToast.ToastType.ERROR);
-                }
-            });
-        }
+        fsb().deleteAvatar(id);
     }
 
     public static void deleteAvatar(String avatar) {
