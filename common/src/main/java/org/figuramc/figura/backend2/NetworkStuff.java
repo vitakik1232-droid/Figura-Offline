@@ -82,27 +82,14 @@ public class NetworkStuff {
     private static int pingsRateLimit = Integer.MAX_VALUE, pingsSizeLimit = Integer.MAX_VALUE;
 
     public static void tick() {
-        //limits
+        // Figura-Offline uses the in-server FSB transport only. No Mojang or remote Figura auth.
         uploadRate.tick();
         downloadRate.tick();
 
-        //auth check
-        authCheck--;
-        if (authCheck <= 0) {
-            authCheck = RECONNECT;
-
-            if (!isConnected())
-                reAuth();
-            else if (!checkWS())
-                reAuth();
-            else
-                checkAPI();
-        }
-
         tickSubscriptions();
 
-        //process requests
-        if (isConnected())
+        // Never hand queued requests a null API/WebSocket during FSB-only operation.
+        if (api != null || ws != null)
             processRequests();
 
         // process FSB uploaded avatars
@@ -145,7 +132,7 @@ public class NetworkStuff {
     }
 
     private static void processRequests() {
-        if (!API_REQUESTS.isEmpty()) {
+        if (api != null && !API_REQUESTS.isEmpty()) {
             Request<HttpAPI> request;
             while ((request = API_REQUESTS.poll()) != null) {
                 Request<HttpAPI> finalRequest = request;
@@ -153,7 +140,7 @@ public class NetworkStuff {
             }
         }
 
-        if (!WS_REQUESTS.isEmpty()) {
+        if (ws != null && !WS_REQUESTS.isEmpty()) {
             Request<WebSocket> request;
             while ((request = WS_REQUESTS.poll()) != null) {
                 Request<WebSocket> finalRequest = request;
@@ -183,15 +170,20 @@ public class NetworkStuff {
 
 
     public static void auth() {
+        // Deliberately do not call AuthHandler: it uses Mojang joinServer authentication.
+        // Avatar storage, userdata and pings are provided by the current server's FSB.
+        if (api != null || ws != null)
+            disconnect(null);
+        API_REQUESTS.clear();
+        WS_REQUESTS.clear();
+        backendStatus = 1;
+        disconnectedReason = null;
         authCheck = RECONNECT;
-        AuthHandler.auth(false);
-        fetchMOTD();
     }
 
     public static void reAuth() {
-        authCheck = RECONNECT;
-        AuthHandler.auth(true);
-        fetchMOTD();
+        // The offline-server fork never re-authenticates against Mojang or Figura's cloud backend.
+        auth();
     }
 
     protected static void authSuccess(String token) {
@@ -333,51 +325,8 @@ public class NetworkStuff {
     }
 
     public static void getUserFromBackend(UserData user) {
-        if (checkUUID(user.id)) {
-            return;
-        }
-
-        queueString(user.id, api -> api.getUser(user.id), (code, data) -> {
-            //debug
-            responseDebug("getUser", code, data);
-
-            //error
-            if (code != 200) {
-                if (code == 404 && Configs.CONNECTION_TOASTS.value)
-                    FiguraToast.sendToast(FiguraText.of("backend.user_not_found"), FiguraToast.ToastType.ERROR);
-                return;
-            }
-
-            //success
-
-            JsonObject json = JsonParser.parseString(data).getAsJsonObject();
-
-            //avatars
-            ArrayList<Pair<String, Pair<String, UUID>>> avatars = new ArrayList<>();
-
-            JsonArray equippedAvatars = json.getAsJsonArray("equipped");
-            for (JsonElement element : equippedAvatars) {
-                JsonObject entry = element.getAsJsonObject();
-                UUID owner = UUID.fromString(entry.get("owner").getAsString());
-                avatars.add(Pair.of(entry.get("hash").getAsString(), Pair.of(entry.get("id").getAsString(), owner)));
-            }
-
-            //badges
-            JsonObject badges = json.getAsJsonObject("equippedBadges");
-            Pair<BitSet, BitSet> badgesPair = Badges.emptyBadges();
-
-            JsonArray pride = badges.getAsJsonArray("pride");
-            BitSet prideSet = badgesPair.getFirst();
-            for (int i = 0; i < pride.size(); i++)
-                prideSet.set(i, pride.get(i).getAsInt() >= 1);
-
-            JsonArray special = badges.getAsJsonArray("special");
-            BitSet specialSet = badgesPair.getSecond();
-            for (int i = 0; i < special.size(); i++)
-                specialSet.set(i, special.get(i).getAsInt() >= 1);
-
-            user.loadData(avatars, badgesPair);
-        });
+        // There is no account-backed remote user store in Figura-Offline.
+        // Userdata is requested from FSB by getUser() once the server handshake succeeds.
     }
 
     protected static Set<Hash> hashesAwaitingUpload = new HashSet<>();
@@ -474,78 +423,22 @@ public class NetworkStuff {
     }
 
     public static void equipAvatar(List<Pair<UUID, String>> avatars) {
-        JsonArray json = new JsonArray();
-
-        for (Pair<UUID, String> avatar : avatars) {
-            JsonObject obj = new JsonObject();
-            obj.addProperty("owner", avatar.getFirst().toString());
-            obj.addProperty("id", avatar.getSecond());
-            json.add(obj);
-        }
-
-        queueString(Util.NIL_UUID, api -> api.setEquipped(GSON.toJson(json)), (code, data) -> {
-            responseDebug("equipAvatar", code, data);
-            if (code != 200 && Configs.CONNECTION_TOASTS.value)
-                FiguraToast.sendToast(FiguraText.of("backend.equip_error"), FiguraToast.ToastType.ERROR);
-        });
+        // Account-wide cloud avatar selection is not used by the FSB-only fork.
     }
 
     public static void getAvatar(UserData target, UUID owner, String id, String hash) {
-        if (target.fromFSB()) {
+        // Avatar payloads must come from the server that supplied the user's FSB metadata.
+        if (target.fromFSB() && fsb().connected()) {
             fsb().getAvatar(target, hash);
-            return;
         }
-
-        if (checkUUID(target.id)) {
-            return;
-        }
-
-        queueStream(target.id, api -> api.getAvatar(owner, id), (code, stream) -> {
-            String s;
-            try {
-                s = code == 200 ? "<avatar data>" : new String(stream.readAllBytes());
-            } catch (Exception e) {
-                s = e.getMessage();
-            }
-            responseDebug("getAvatar", code, s);
-
-            //on error
-            if (code != 200)
-                return;
-
-            try {
-                CompoundTag nbt = NbtIo.readCompressed(stream);
-                CacheAvatarLoader.save(hash, nbt);
-                target.loadAvatar(nbt);
-            } catch (Exception e) {
-                FiguraMod.LOGGER.error("Failed to load avatar for " + target.id, e);
-            }
-        });
-        downloadRate.use();
     }
 
     public static void setBadge(int badgeId) {
-        queueString(Util.NIL_UUID, api -> api.setBadge(badgeId), (code, data) -> {
-            // On error
-            if (code != 200) {
-                FiguraToast.sendToast(FiguraText.of("backend.badge_set_error"), FiguraToast.ToastType.ERROR);
-                return;
-            }
-
-            FiguraToast.sendToast(FiguraText.of("backend.badge_set"));
-        });
+        // Badges belong to the Mojang-authenticated cloud backend, not the local FSB.
     }
 
     public static void clearBadge() {
-        queueString(Util.NIL_UUID, HttpAPI::clearBadge, (code, data) -> {
-            // On error
-            if (code != 200) {
-                FiguraToast.sendToast(FiguraText.of("backend.badge_clear_error"), FiguraToast.ToastType.ERROR);
-                return;
-            }
-
-            FiguraToast.sendToast(FiguraText.of("backend.badge_clear"));
-        });
+        // Badges belong to the Mojang-authenticated cloud backend, not the local FSB.
     }
 
 
@@ -572,20 +465,15 @@ public class NetworkStuff {
     }
 
     public static void sendPing(int id, boolean sync, byte[] data) {
-        if (!AvatarManager.localUploaded || !isConnected())
+        if (!AvatarManager.localUploaded || !fsb().connected())
             return;
 
         try {
-            if (!fsb().connected()) {
-                ByteBuffer buffer = C2SMessageHandler.ping(id, sync, data);
-                ws.sendBinary(buffer.array());
-            }
-            else fsb().sendPacket(new C2SPingPacket(id, sync, data));
-
+            fsb().sendPacket(new C2SPingPacket(id, sync, data));
             pingsSent++;
             if (lastPing == 0) lastPing = FiguraMod.ticks;
         } catch (Exception e) {
-            FiguraMod.LOGGER.error("Failed to send ping", e);
+            FiguraMod.LOGGER.error("Failed to send FSB ping", e);
         }
     }
 
@@ -691,11 +579,8 @@ public class NetworkStuff {
         FSB_OR_BACKEND;
 
         public boolean allowBackend() {
-            return switch (this) {
-                case BACKEND, BOTH -> true;
-                case FSB -> false;
-                case FSB_OR_BACKEND -> !org.figuramc.figura.backend2.FSB.instance().connected();
-            };
+            // This fork intentionally has no Mojang-authenticated cloud backend.
+            return false;
         }
 
         public boolean allowFSB() {
