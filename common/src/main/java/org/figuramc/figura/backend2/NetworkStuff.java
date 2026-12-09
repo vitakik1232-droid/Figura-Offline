@@ -704,7 +704,7 @@ public class NetworkStuff {
             return switch (this) {
                 case BACKEND, BOTH -> true;
                 case FSB -> false;
-                case FSB_OR_BACKEND -> !FSB.instance().connected();
+                case FSB_OR_BACKEND -> !NetworkStuff.fsb().connected();
             };
         }
 
@@ -712,7 +712,7 @@ public class NetworkStuff {
             return switch (this) {
                 case FSB, BOTH -> true;
                 case BACKEND -> false;
-                case FSB_OR_BACKEND -> FSB.instance().connected();
+                case FSB_OR_BACKEND -> NetworkStuff.fsb().connected();
             };
         }
     }
