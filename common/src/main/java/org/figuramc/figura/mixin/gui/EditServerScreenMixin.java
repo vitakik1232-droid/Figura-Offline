@@ -39,7 +39,7 @@ public abstract class EditServerScreenMixin extends Screen {
         addRenderableWidget(fsbState);
     }
 
-    @Inject(method = "onAdd", at = @At(value = "INVOKE", target = "Lit/unimi/dsi/fastutil/booleans/BooleanConsumer;accept(Z)V"))
+    @Inject(method = "onAdd", at = @At("HEAD"))
     private void onAdd(CallbackInfo ci) {
         ServerDataAccessor data = (ServerDataAccessor) serverData;
         data.figura$setAllowFigura(fsbState.selected());
