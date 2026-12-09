@@ -3,7 +3,10 @@
 # Finally, If the compiled files have been pushed out to the "(something)/build/libs/" directory - It gets uploaded to GitHub.
 
 name: Build Figura using Gradle
-on: [pull_request, push]
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
 
 jobs:
   build:
@@ -32,13 +35,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Fabric-Artifacts
-          path: fabric/build/libs/
+          path: fabric/build/libs/*.jar
+          if-no-files-found: error
 
       - name: Upload Forge artifacts to GitHub
         uses: actions/upload-artifact@v4
         with:
           name: Forge-Artifacts
-          path: forge/build/libs/
+          path: forge/build/libs/*.jar
+          if-no-files-found: error
 
       - name: Upload Neoforge artifacts to GitHub
         if: ${{ hashFiles('neoforge/build/libs/**') != '' }}
@@ -51,4 +56,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Spigot-Artifacts
-          path: spigot/build/libs/
+          path: spigot/build/libs/*-spigot.jar
+          if-no-files-found: error
