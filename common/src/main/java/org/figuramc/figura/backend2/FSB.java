@@ -247,8 +247,9 @@ public abstract class FSB {
                 list.add(new Pair<>(hashPair.hash().toString(), new Pair<>(avatar.left(), user.id)));
             }
         }
-        user.loadData(list, new Pair<>(packet.prideBadges(), new BitSet()));
+        // Set the source before loadData(), because loading metadata can immediately request the avatar.
         user.fromFSB(true);
+        user.loadData(list, new Pair<>(packet.prideBadges(), new BitSet()));
     }
 
     public abstract void sendPacket(Packet packet);
