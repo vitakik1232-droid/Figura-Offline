@@ -21,7 +21,7 @@ public abstract class ServerDataMixin implements ServerDataAccessor {
     @Inject(method = "read", at = @At("RETURN"))
     private static void onRead(CompoundTag root, CallbackInfoReturnable<ServerData> cir, @Local ServerData serverData) {
         if (root.contains("fsb")) {
-            ((ServerDataAccessor)serverData).figura$setAllowFigura(root.getBoolean("fsb"));
+            ((ServerDataAccessor)serverData).figura$setAllowFigura(root.getBoolean("fsb").orElse(true));
         }
     }
 
