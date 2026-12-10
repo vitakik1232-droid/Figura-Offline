@@ -55,6 +55,16 @@ Help translate Figura to your native language on [Weblate](https://translate.fig
 ## Resources: [ ![wiki] ](https://wiki.figuramc.org/) [ ![weblate] ](https://translate.figuramc.org/projects/figuramc/figura/) [ ![github-contrib] ](https://github.com/FiguraMC/Figura/blob/HEAD/CONTRIBUTING.md)
 
 
+## Figura-Offline server setup
+
+The `1.20` branch targets Minecraft 1.20.1. Install the matching client mod on every player who should share avatars.
+
+- **Fabric server:** install the Fabric Figura JAR in the server's `mods` folder.
+- **Forge server:** install the Forge Figura JAR in the server's `mods` folder.
+- **Paper/Spigot server:** install the shaded `*-spigot.jar` from the Spigot build artifact in the server's `plugins` folder.
+
+Every client and server must use the same Minecraft version and a compatible loader. The client mod and server connector communicate through FSB; no Mojang session authentication is involved in avatar sharing.
+
 # FAQ
 
 ### • My avatars don't appear in the Figura list, even though they're in the correct folder?
@@ -130,10 +140,10 @@ Help translate Figura to your native language on [Weblate](https://translate.fig
 ### • Where can I find Avatars to download?
 > For now, you can find Avatars in the showcase channel in the official Discord server (A Web Based and In-Game browser is in the works!)
 
-### • My Minecraft is cracked (non-premium/non-original) or I'm trying to join a cracked offline mode server, why can't I use Figura?
-> Figura uses your account's UUID and your Mojang authentication as a way to prove you own that account, avoiding unwanted / malicious uploads
-> 
-> Non-premium Minecraft accounts don't authenticate with Mojang, and Offline mode servers don't report working UUID's, as such can neither upload nor download Figura avatars
+### • Does Figura-Offline work on cracked clients and offline-mode servers?
+> Yes. Figura-Offline uses the server-side Figura Server Backend (FSB). Player userdata, avatar uploads/downloads and pings are transported through the Minecraft server connection. This fork does not call Mojang's `joinServer` authentication or require a Figura cloud account for these features.
+>
+> The server supplies each connected player's UUID. On an offline-mode server this is normally the server's name-derived offline UUID; use a server authentication plugin or a trusted proxy when verified identities are required.
 
 
 ## Community Resources
