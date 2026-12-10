@@ -70,7 +70,8 @@ public class StatusWidget implements FiguraWidget, FiguraTickable, GuiEventListe
         status += script << 4;
         scriptError = script == 1 ? avatar.errorText.copy() : null;
 
-        int backend = NetworkStuff.backendStatus;
+        // In the offline fork, the global backend is disabled; the server FSB is the cloud.
+        int backend = NetworkStuff.isConnected() ? 3 : NetworkStuff.backendStatus;
         status += backend << 6;
 
         String dc = NetworkStuff.disconnectedReason;
