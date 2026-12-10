@@ -28,7 +28,7 @@ public class PayloadWrapper<P extends Packet> implements CustomPacketPayload {
 
     public ResourceLocation id() {
         var id = source.getId();
-        return new ResourceLocation(id.namespace(), id.path());
+        return ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path());
     }
 
     @Override
