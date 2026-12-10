@@ -137,8 +137,7 @@
     "sound.SoundEngineMixin",
     "sound.SoundManagerAccessor",
     "sound.SubtitleOverlayMixin",
-    "ServerDataMixin",
-    "gui.EditServerScreenMixin"
+    "ServerDataMixin"
   ],
   "server": [
     "network.server.PlayerListMixin"
