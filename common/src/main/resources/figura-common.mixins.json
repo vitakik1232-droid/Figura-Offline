@@ -103,7 +103,6 @@
     "sound.SoundManagerAccessor",
     "sound.SubtitleOverlayMixin",
     "render.renderers.ItemStackRenderState$LayerRenderStateAccessor",
-    "render.renderers.SignRendererMixin",
     "ServerDataMixin",
     "gui.EditServerScreenMixin"
   ],
