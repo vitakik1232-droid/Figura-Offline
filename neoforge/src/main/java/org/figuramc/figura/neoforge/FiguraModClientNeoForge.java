@@ -7,13 +7,11 @@ import net.minecraft.world.entity.Entity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.figuramc.figura.FiguraMod;
@@ -32,7 +30,6 @@ import org.figuramc.figura.utils.neoforge.FiguraResourceListenerImpl;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 @EventBusSubscriber(modid = FiguraMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class FiguraModClientNeoForge extends FiguraMod {
@@ -46,8 +43,8 @@ public class FiguraModClientNeoForge extends FiguraMod {
     }
 
     @SubscribeEvent
-    public static void registerResourceListener(RegisterClientReloadListenersEvent event) {
-        getResourceListeners().forEach(figuraResourceListener -> event.registerReloadListener((FiguraResourceListenerImpl)figuraResourceListener));
+    public static void registerResourceListener(AddClientReloadListenersEvent event) {
+        getResourceListeners().forEach(figuraResourceListener -> event.addListener(new ResourceLocation(FiguraMod.MOD_ID, figuraResourceListener.id()), (FiguraResourceListenerImpl)figuraResourceListener));
     }
 
     @SubscribeEvent
@@ -77,13 +74,12 @@ public class FiguraModClientNeoForge extends FiguraMod {
                 event.register(value);
         }
     }
-
     static void initClient() {
         NeoForge.EVENT_BUS.addListener(FiguraModClientNeoForge::cancelVanillaOverlays);
         new FSBForge();
     }
 
-    public static void handlePayload(PayloadWrapper wrapper, IPayloadContext playPayloadContext) {
+    public static void handlePayload(PayloadWrapper wrapper, IPayloadContext context) {
         Packet source = wrapper.source();
         S2CPacketHandler<Packet> handler = Handlers.getHandler(source.getId());
         if (handler != null) {
