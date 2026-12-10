@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 public class FabricNetworking {
     public static void init(final Consumer<CustomPacketPayload.Type<PayloadWrapper<Packet>>> registrar, Side currentSide) {
         Packets.forEachPacket((id, desc) -> {
-            ResourceLocation resLoc = new ResourceLocation(id.namespace(), id.path());
+            ResourceLocation resLoc = ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path());
             Side side = desc.side();
             final CustomPacketPayload.Type<PayloadWrapper<Packet>> type = new CustomPacketPayload.Type<>(resLoc);
             if (side.sentBy(Side.SERVER)) PayloadTypeRegistry.playS2C().register(type, new FSBCodec(desc.constructor()));
