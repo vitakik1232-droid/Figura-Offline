@@ -11,8 +11,8 @@ include("common")
 include("common:mojmap")
 include("server-common")
 include("spigot")
-//include("forge")
+include("forge")
 include("fabric")
-//include("neoforge")
+include("neoforge")
 
 rootProject.name = "Figura"

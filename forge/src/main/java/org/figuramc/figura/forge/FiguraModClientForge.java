@@ -22,6 +22,8 @@ public class FiguraModClientForge extends FiguraMod {
 
     @SubscribeEvent
     public static void onInitializeClient(FMLClientSetupEvent event) {
+        org.figuramc.figura.backend2.ForgeNetworking.init();
+        new org.figuramc.figura.backend2.FSBForge();
         onClientInit();
         ModConfig.registerConfigScreen();
     }
