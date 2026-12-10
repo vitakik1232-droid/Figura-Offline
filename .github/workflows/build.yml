@@ -1,7 +1,4 @@
-# Clones the repository which then begins with validating the Gradle Wrapper checksum,
-# If the checksum completes, the script then sets up the JDK we need and begins compiling the software,
-# Finally, If the compiled files have been pushed out to the "(something)/build/libs/" directory - It gets uploaded to GitHub.
-
+# Clones the repository, validates the Gradle wrapper, sets up Java 21 and compiles Figura.
 name: Build Figura using Gradle
 on: [pull_request, push]
 
@@ -33,6 +30,20 @@ jobs:
         with:
           name: Fabric-Artifacts
           path: fabric/build/libs/
+
+      - name: Upload Forge artifacts to GitHub
+        if: ${{ hashFiles('forge/build/libs/*minecraftforge-mc.jar') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forge-Artifacts
+          path: forge/build/libs/*minecraftforge-mc.jar
+
+      - name: Upload NeoForge artifacts to GitHub
+        if: ${{ hashFiles('neoforge/build/libs/*neoforge-mc.jar') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeoForge-Artifacts
+          path: neoforge/build/libs/*neoforge-mc.jar
 
       - name: Upload Spigot artifacts to GitHub
         if: ${{ hashFiles('spigot/build/libs/**') != '' }}
