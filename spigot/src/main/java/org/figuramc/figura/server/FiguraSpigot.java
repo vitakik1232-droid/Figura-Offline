@@ -30,7 +30,8 @@ import org.figuramc.figura.server.utils.Identifier;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-import static org.figuramc.figura.server.SpigotUtils.call;
+import static org.figuramc.figura.server.SpigotUtils.addChannel;
+import static org.figuramc.figura.server.SpigotUtils.removeChannel;
 
 public class FiguraSpigot extends JavaPlugin implements Listener {
     private FiguraServerSpigot srv;
@@ -100,26 +101,29 @@ public class FiguraSpigot extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
-        srv.close();
-    }
+        if (tickTask != null) tickTask.cancel();
+        if (srv != null) srv.close();
 
-    private static final Class<?>[] CHANNEL_ARGS = new Class[] {String.class};
+        var messenger = getServer().getMessenger();
+        messenger.unregisterIncomingPluginChannel(this);
+        messenger.unregisterOutgoingPluginChannel(this);
+    }
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        var player = event.getPlayer();
-        for (Identifier id: outcomingPackets) {
-            call(player, "addChannel", CHANNEL_ARGS, id.toString());
-            srv.logDebug("Registered %s for %s".formatted(id, player.getName()));
+        Player player = event.getPlayer();
+        for (Identifier id : outcomingPackets) {
+            addChannel(player, id.toString());
+            srv.logDebug("Registered outgoing channel %s for %s".formatted(id, player.getName()));
         }
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        var player = event.getPlayer();
-        for (Identifier id: outcomingPackets) {
-            call(player, "removeChannel", CHANNEL_ARGS, id.toString());
-            srv.logDebug("Unregistered %s for %s".formatted(id, player.getName()));
+        Player player = event.getPlayer();
+        for (Identifier id : outcomingPackets) {
+            removeChannel(player, id.toString());
+            srv.logDebug("Unregistered outgoing channel %s for %s".formatted(id, player.getName()));
         }
         srv.userManager().onUserLeave(player.getUniqueId());
     }
