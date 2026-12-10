@@ -49,11 +49,6 @@ public class AbstractPermPackElement extends Button implements Comparable<Abstra
     }
 
     @Override
-    protected boolean clicked(double mouseX, double mouseY) {
-        return isMouseOver(mouseX, mouseY);
-    }
-
-    @Override
     public void onPress() {
         // set selected entry
         parent.selectedEntry = this;
