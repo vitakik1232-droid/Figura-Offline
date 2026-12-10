@@ -11,6 +11,7 @@ import org.figuramc.figura.avatar.AvatarManager;
 import org.figuramc.figura.avatar.local.CacheAvatarLoader;
 import org.figuramc.figura.avatar.local.LocalAvatarFetcher;
 import org.figuramc.figura.avatar.local.LocalAvatarLoader;
+import org.figuramc.figura.backend2.FSB;
 import org.figuramc.figura.backend2.NetworkStuff;
 import org.figuramc.figura.compat.GeckoLibCompat;
 import org.figuramc.figura.compat.IrisCompat;
@@ -87,6 +88,7 @@ public class FiguraMod {
     public static void tick() {
         pushProfiler("network");
         NetworkStuff.tick();
+        FSB.instance().tick();
         popPushProfiler("files");
         LocalAvatarLoader.tick();
         LocalAvatarFetcher.tick();
@@ -130,6 +132,11 @@ public class FiguraMod {
 
     public static boolean isLocal(UUID other) {
         return getLocalPlayerUUID().equals(other);
+    }
+
+    public static boolean isOffline(UUID other) {
+        var connection = Minecraft.getInstance().getConnection();
+        return connection == null || !connection.getOnlinePlayerIds().contains(other);
     }
 
     /**
