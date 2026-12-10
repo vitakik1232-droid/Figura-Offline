@@ -228,7 +228,7 @@
   "figura.gui.panels.title.docs": "Lua Docs",
   "figura.gui.wardrobe.expand_wardrobe.tooltip": "Expand wardrobe list",
   "figura.gui.wardrobe.minimize_wardrobe.tooltip": "Minimize wardrobe list",
-  "figura.gui.wardrobe.upload.tooltip": "Upload avatar to the Cloud\nOther players only see you as your uploaded avatar",
+  "figura.gui.wardrobe.upload.tooltip": "Upload avatar to this server's cloud (FSB)\nOther players on this server can then see your uploaded avatar",
   "figura.gui.wardrobe.upload.errored": "Fix your avatar's errors before sharing it with other players!\n\n%s",
   "figura.gui.wardrobe.reload.tooltip": "Reload avatar from the Cloud",
   "figura.gui.wardrobe.delete.tooltip": "Delete avatar from the Cloud",
