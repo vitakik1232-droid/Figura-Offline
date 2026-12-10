@@ -1,0 +1,16 @@
+{
+  "figura.fsb": "Подключаться к серверному облаку Figura",
+  "figura.backend.fsb_connected": "Серверное облако подключено!",
+  "figura.gui.wardrobe.upload_backend": "Загрузить аватар в основное облако",
+  "figura.gui.wardrobe.upload_backend.tooltip": "Игроки не на серверном облаке будут видеть этот аватар",
+  "figura.gui.wardrobe.upload_fsb": "Загрузить аватар в серверное облако",
+  "figura.gui.wardrobe.upload_fsb.tooltip": "Игроки не на серверном облаке будут видеть аватар из основного облака",
+  "figura.gui.wardrobe.upload_both": "Загрузить аватар в оба облака",
+  "figura.gui.wardrobe.upload_both.tooltip": "Загрузить аватар в основное и серверное облака",
+  "figura.gui.wardrobe.delete_backend": "Удалить аватар из основного облака",
+  "figura.gui.wardrobe.delete_backend.tooltip": "Удаляет аватар из основного облака",
+  "figura.gui.wardrobe.delete_fsb": "Удалить аватар из серверного облака",
+  "figura.gui.wardrobe.delete_fsb.tooltip": "Удаляет аватар из серверного облака",
+  "figura.gui.wardrobe.delete_both": "Удалить аватар из обоих облаков",
+  "figura.gui.wardrobe.delete_both.tooltip": "Удаляет аватар из основного и серверного облаков"
+}
