@@ -9,6 +9,7 @@ import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.avatar.AvatarManager;
 import org.figuramc.figura.avatar.UserData;
 import org.figuramc.figura.avatar.local.CacheAvatarLoader;
+import org.figuramc.figura.avatar.local.LocalAvatarLoader;
 import org.figuramc.figura.ducks.ServerDataAccessor;
 import org.figuramc.figura.gui.FiguraToast;
 import org.figuramc.figura.server.avatars.EHashPair;
@@ -86,7 +87,15 @@ public abstract class FSB {
             state = State.Connected;
             FiguraToast.sendToast(FiguraText.of("backend.fsb_connected"));
             connectedPlayers.addAll(packet.connectedPlayers());
+
+            // clearAllAvatars resets LocalAvatarLoader's remembered path as well.
+            // Preserve the selected local avatar across the server-cloud handshake,
+            // then mark it as needing upload to this server.
+            var localAvatarPath = LocalAvatarLoader.getLastLoadedPath();
             AvatarManager.clearAllAvatars();
+            if (localAvatarPath != null) {
+                AvatarManager.loadLocalAvatar(localAvatarPath);
+            }
         }
     }
 
