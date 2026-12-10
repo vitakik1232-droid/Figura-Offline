@@ -7,7 +7,6 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.figuramc.figura.server.packets.Packet;
@@ -65,9 +64,8 @@ public abstract class FiguraModServer extends FiguraServer {
         return server;
     }
 
-    public <P extends Packet> C2SPacketHandler<P> getPacketHandler(ResourceLocation resLoc) {
-        Identifier id = new Identifier(resLoc.getNamespace(), resLoc.getPath());
-        return getPacketHandler(id);
+    public <P extends Packet> C2SPacketHandler<P> getPacketHandler(net.minecraft.resources.Identifier resLoc) {
+        return getPacketHandler(Identifier.parse(resLoc.toString()));
     }
 
     @Override
