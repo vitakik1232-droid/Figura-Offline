@@ -49,17 +49,17 @@ dependencies {
     modCompileOnly "maven.modrinth:iris:$iris"
     modCompileOnly "maven.modrinth:immediatelyfast:$immediately_fast"
 
-    // GeckoLib compatibility classes are not compiled on 1.21.9.
-    if (rootProject.run_with_geckolib != "true") {
-        sourceSets.main.java {
-            exclude "org/figuramc/figura/ducks/GeckolibGeoArmorAccessor.java"
-            exclude "org/figuramc/figura/mixin/compat/GeckolibGeoArmorRendererMixin.java"
-            exclude "org/figuramc/figura/mixin/compat/GeckolibGeoRendererMixin.java"
-        }
-    }
-
     common(project(path: ":server-common")) { transitive false }
     shadowCommon(project(path: ":server-common")) { transitive false }
+}
+
+// GeckoLib 5 has no 1.21.9 release, so exclude only its optional compatibility hooks.
+if (rootProject.run_with_geckolib != "true") {
+    sourceSets.main.java {
+        exclude "org/figuramc/figura/ducks/GeckolibGeoArmorAccessor.java"
+        exclude "org/figuramc/figura/mixin/compat/GeckolibGeoArmorRendererMixin.java"
+        exclude "org/figuramc/figura/mixin/compat/GeckolibGeoRendererMixin.java"
+    }
 }
 
 publishing {
