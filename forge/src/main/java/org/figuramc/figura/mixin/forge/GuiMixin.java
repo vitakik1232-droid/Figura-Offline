@@ -76,14 +76,14 @@ public class GuiMixin {
     @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Ljava/util/function/Function;Lnet/minecraft/resources/Identifier;IIIIIIII)V"), method = "renderCrosshair")
     private void blitRenderCrosshairSliced(GuiGraphics guiGraphics, DeltaTracker delta, CallbackInfo ci) {
         if (crosshairOffset != null) {
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(crosshairOffset.x, crosshairOffset.y, 0d);
+            guiGraphics.pose().pushMatrix();
+            guiGraphics.pose().translate((float) crosshairOffset.x, (float) crosshairOffset.y);
         }
     }
 
     @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Ljava/util/function/Function;Lnet/minecraft/resources/Identifier;IIII)V", shift = At.Shift.AFTER), method = "renderCrosshair")
     private void afterBlitRenderCrosshairSliced(GuiGraphics guiGraphics, DeltaTracker tracker, CallbackInfo ci) {
         if (crosshairOffset != null)
-            guiGraphics.pose().popPose();
+            guiGraphics.pose().popMatrix();
     }
 }
