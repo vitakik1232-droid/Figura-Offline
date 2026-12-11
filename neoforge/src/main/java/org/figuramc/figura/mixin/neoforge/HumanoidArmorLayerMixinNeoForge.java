@@ -7,7 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -24,7 +25,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.EquipmentAsset;
 import net.minecraft.world.item.equipment.Equippable;
@@ -125,8 +125,9 @@ public abstract class HumanoidArmorLayerMixinNeoForge<S extends HumanoidRenderSt
 
         ItemStack itemStack = ((LivingEntity)(Minecraft.getInstance().level.getEntity(id))).getItemBySlot(slot);
 
-        // Make sure the item in the equipment slot is actually a piece of armor
-        if ((itemStack.getItem() instanceof ArmorItem armorItem && armorItem.components().has(DataComponents.EQUIPPABLE) && armorItem.components().get(DataComponents.EQUIPPABLE).slot() == slot)) {
+        // Equipment is represented by the EQUIPPABLE data component in 1.21.11.
+        Equippable equipped = itemStack.get(DataComponents.EQUIPPABLE);
+        if (equipped != null && equipped.slot() == slot) {
             A armorModel = getArmorModel(state, slot);
 
             // Bones have to be their defaults to prevent issues with clipping
@@ -294,7 +295,7 @@ public abstract class HumanoidArmorLayerMixinNeoForge<S extends HumanoidRenderSt
             if (k != 0) {
                 Identifier normalArmorResource = ((EquipmentLayerRendererAccessor)this.equipmentRenderer).layerTextureLookup().apply(new EquipmentLayerRenderer.LayerTextureKey(layerType, layer));
                 normalArmorResource = ClientHooks.getArmorTexture(itemStack, layerType, layer, normalArmorResource);
-                VertexConsumer vertexConsumer = ItemRenderer.getArmorFoilBuffer(vertexConsumers, RenderType.armorCutoutNoCull(normalArmorResource), hasGlint);
+                VertexConsumer vertexConsumer = ItemRenderer.getArmorFoilBuffer(vertexConsumers, RenderTypes.armorCutoutNoCull(normalArmorResource), hasGlint);
 
                 modelPart.render(poseStack, vertexConsumer, light, OverlayTexture.NO_OVERLAY, k);
                 hasGlint = false;
@@ -312,7 +313,7 @@ public abstract class HumanoidArmorLayerMixinNeoForge<S extends HumanoidRenderSt
         }
 
         if (hasGlint) {
-            modelPart.render(poseStack, vertexConsumers.getBuffer(RenderType.armorEntityGlint()), light, OverlayTexture.NO_OVERLAY, -1);
+            modelPart.render(poseStack, vertexConsumers.getBuffer(RenderTypes.armorEntityGlint()), light, OverlayTexture.NO_OVERLAY, -1);
         }
     }
 }
