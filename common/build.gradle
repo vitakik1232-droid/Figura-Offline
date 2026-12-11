@@ -30,10 +30,8 @@ dependencies {
     implementation("com.neovisionaries:nv-websocket-client:$nv_websocket")
 
     // Mods
-    if (rootProject.run_with_geckolib == "true") {
-        modCompileOnly ("software.bernie.geckolib:geckolib-fabric-$geckolib_version") {
-            exclude group: "net.fabricmc"
-        }
+    modCompileOnly ("software.bernie.geckolib:geckolib-fabric-$geckolib_version") {
+        exclude group: "net.fabricmc"
     }
 
     implementation(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))

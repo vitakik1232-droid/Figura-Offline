@@ -150,6 +150,31 @@ public enum RenderTypes {
                                 .createCompositeState(false)
                 )
         );
+        // EmptyTextureStateShard is protected in Minecraft 1.21.9.
+        // Keep this subclass inside a RenderType subclass to preserve legal access.
+        public static class BlurryTextureStateShard extends EmptyTextureStateShard {
+            private final Optional<ResourceLocation> texture;
+            private final boolean mipmap;
+
+            public BlurryTextureStateShard(ResourceLocation resourceLocation, TriState blurry, boolean bl) {
+                super(() -> {
+                    TextureManager textureManager = Minecraft.getInstance().getTextureManager();
+                    AbstractTexture abstractTexture = textureManager.getTexture(resourceLocation);
+                    abstractTexture.setUseMipmaps(bl);
+                    abstractTexture.setFilter(blurry.toBoolean(true), bl);
+                    RenderSystem.setShaderTexture(0, abstractTexture.getTextureView());
+                }, () -> {
+                });
+                this.texture = Optional.of(resourceLocation);
+                this.mipmap = bl;
+            }
+
+            @Override
+            protected Optional<ResourceLocation> cutoutTexture() {
+                return this.texture;
+            }
+        }
+
     }
 
     public static class FiguraRenderPipelines extends RenderPipelines {
@@ -158,25 +183,4 @@ public enum RenderTypes {
         public static RenderPipeline FIGURA_SOLID = register(RenderPipeline.builder(FIGURA_SOLID_SNIPPET).withLocation(new FiguraIdentifier("pipeline/solid")).build());
     }
 
-    public static class BlurryTextureStateShard extends RenderStateShard.EmptyTextureStateShard {
-        private final Optional<ResourceLocation> texture;
-        private final boolean mipmap;
-
-        public BlurryTextureStateShard(ResourceLocation resourceLocation, TriState blurry, boolean bl) {
-            super(() -> {
-                TextureManager textureManager = Minecraft.getInstance().getTextureManager();
-                AbstractTexture abstractTexture = textureManager.getTexture(resourceLocation);
-                abstractTexture.setUseMipmaps(bl);
-                abstractTexture.setFilter(blurry.toBoolean(true), bl);
-                RenderSystem.setShaderTexture(0, abstractTexture.getTextureView());
-            }, () -> {
-            });
-            this.texture = Optional.of(resourceLocation);
-            this.mipmap = bl;
-        }
-
-        protected Optional<ResourceLocation> cutoutTexture() {
-            return this.texture;
-        }
-    }
 }
