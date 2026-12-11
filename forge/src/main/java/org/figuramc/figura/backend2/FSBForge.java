@@ -17,7 +17,6 @@ public final class FSBForge extends FSB {
     public void sendPacket(Packet packet) {
         var channel = ForgeNetworking.getChannel(packet.getId());
         if (channel == null) {
-            FiguraModLogger.warn("No Forge FSB channel registered for " + packet.getId());
             return;
         }
 
