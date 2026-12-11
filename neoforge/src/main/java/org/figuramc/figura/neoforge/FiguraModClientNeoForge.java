@@ -31,6 +31,7 @@ public class FiguraModClientNeoForge extends FiguraMod {
 
     @SubscribeEvent
     public static void onInitializeClient(FMLClientSetupEvent event) {
+        new org.figuramc.figura.backend2.FSBNeoForge();
         onClientInit();
         ModConfig.registerConfigScreen();
     }
