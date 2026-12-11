@@ -34,6 +34,27 @@ jobs:
           name: Fabric-Artifacts
           path: fabric/build/libs/
 
+      - name: Upload Forge artifacts to GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forge-Artifacts
+          path: forge/build/libs/
+
+      - name: Upload NeoForge artifacts to GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeoForge-Artifacts
+          path: neoforge/build/libs/
+
+      - name: Package source snapshot
+        run: git archive --format=zip --output=Figura-Offline-1.21.11-source.zip HEAD
+
+      - name: Upload source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: Source-Artifacts
+          path: Figura-Offline-1.21.11-source.zip
+
       - name: Upload Spigot artifacts to GitHub
         if: ${{ hashFiles('spigot/build/libs/**') != '' }}
         uses: actions/upload-artifact@v4
