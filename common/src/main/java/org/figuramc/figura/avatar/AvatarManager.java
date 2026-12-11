@@ -314,7 +314,7 @@ public class AvatarManager {
 
         FETCHED_USERS.add(id);
 
-        if (EntityUtils.checkInvalidPlayer(id)) {
+        if (EntityUtils.checkInvalidPlayer(id) && !NetworkStuff.isConnected()) {
             FiguraMod.debug("Voiding userdata for " + id);
             return;
         }
