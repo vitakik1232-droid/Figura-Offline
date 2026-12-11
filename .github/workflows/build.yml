@@ -61,7 +61,7 @@ jobs:
           path: Figura-Offline-1.21.11-source.zip
 
       - name: Upload Spigot artifacts to GitHub
-        if: always() && hashFiles('spigot/build/libs/**') != '' }}
+        if: always() && hashFiles('spigot/build/libs/**') != ''
         uses: actions/upload-artifact@v4
         with:
           name: Spigot-Artifacts
