@@ -3,6 +3,10 @@
 # Finally, If the compiled files have been pushed out to the "(something)/build/libs/" directory - It gets uploaded to GitHub.
 
 name: Build Figura using Gradle
+
+concurrency:
+  group: figura-${{ github.ref }}
+  cancel-in-progress: true
 on: [pull_request, push]
 
 jobs:
