@@ -29,9 +29,11 @@ dependencies {
     implementation("com.github.FiguraMC.luaj:luaj-jse:$luaj-figura")
     implementation("com.neovisionaries:nv-websocket-client:$nv_websocket")
 
-    // Mods
-    modCompileOnly ("software.bernie.geckolib:geckolib-fabric-$geckolib_version") {
-        exclude group: "net.fabricmc"
+    // GeckoLib 5 has no 1.21.9 release. Keep this integration opt-in on versions that support it.
+    if (rootProject.run_with_geckolib == "true") {
+        modCompileOnly ("software.bernie.geckolib:geckolib-fabric-$geckolib_version") {
+            exclude group: "net.fabricmc"
+        }
     }
 
     implementation(annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6"))
@@ -46,6 +48,15 @@ dependencies {
     // Mods
     modCompileOnly "maven.modrinth:iris:$iris"
     modCompileOnly "maven.modrinth:immediatelyfast:$immediately_fast"
+
+    // GeckoLib compatibility classes are not compiled on 1.21.9.
+    if (rootProject.run_with_geckolib != "true") {
+        sourceSets.main.java {
+            exclude "org/figuramc/figura/ducks/GeckolibGeoArmorAccessor.java"
+            exclude "org/figuramc/figura/mixin/compat/GeckolibGeoArmorRendererMixin.java"
+            exclude "org/figuramc/figura/mixin/compat/GeckolibGeoRendererMixin.java"
+        }
+    }
 
     common(project(path: ":server-common")) { transitive false }
     shadowCommon(project(path: ":server-common")) { transitive false }
