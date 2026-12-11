@@ -24,7 +24,7 @@ import org.figuramc.figura.server.packets.handlers.s2c.S2CPacketHandler;
  * The payload type for every message remains figura:<packet>, matching the
  * plugin channels registered by the Spigot/Paper server plugin.
  */
-@EventBusSubscriber(modid = FiguraMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = FiguraMod.MOD_ID, value = Dist.CLIENT)
 public final class NeoForgeNetworking {
     private NeoForgeNetworking() {
     }
