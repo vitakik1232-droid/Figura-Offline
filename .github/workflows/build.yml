@@ -28,6 +28,17 @@ jobs:
       - name: Build using Gradle
         run: ./gradlew build
 
+      - name: Package source snapshot
+        if: always()
+        run: git archive --format=zip --output=Figura-Offline-source.zip HEAD
+
+      - name: Upload source snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Source-Artifacts
+          path: Figura-Offline-source.zip
+
       - name: Upload Fabric artifacts to GitHub
         uses: actions/upload-artifact@v4
         with:
