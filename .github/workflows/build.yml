@@ -26,7 +26,7 @@ jobs:
           check-latest: true
 
       - name: Build using Gradle
-        run: ./gradlew build
+        run: ./gradlew :fabric:build :forge:build :spigot:build
 
       - name: Package source snapshot
         if: always()
