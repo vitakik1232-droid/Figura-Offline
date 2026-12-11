@@ -1,6 +1,6 @@
 package org.figuramc.figura.backend2;
 
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.ClientPacketDistributor;
 import org.figuramc.figura.server.PayloadWrapper;
 import org.figuramc.figura.server.packets.Packet;
 
@@ -8,6 +8,6 @@ import org.figuramc.figura.server.packets.Packet;
 public final class FSBNeoForge extends FSB {
     @Override
     public void sendPacket(Packet packet) {
-        PacketDistributor.sendToServer(new PayloadWrapper<>(packet));
+        ClientPacketDistributor.sendToServer(new PayloadWrapper<>(packet));
     }
 }
