@@ -13,6 +13,16 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 public class UserData {
+    private boolean fromFSB;
+
+    public void fromFSB(boolean state) {
+        fromFSB = state;
+    }
+
+    public boolean fromFSB() {
+        return fromFSB;
+    }
+
 
     public final UUID id;
     private final Queue<Avatar> avatars = new ConcurrentLinkedQueue<>();
