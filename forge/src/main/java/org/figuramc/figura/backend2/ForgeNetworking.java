@@ -1,90 +1,53 @@
 package org.figuramc.figura.backend2;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.PacketFlow;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.Channel;
 import net.minecraftforge.network.ChannelBuilder;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.payload.PayloadConnection;
-import net.minecraftforge.network.payload.PayloadFlow;
-import org.figuramc.figura.server.FSBCodec;
-import org.figuramc.figura.server.PayloadWrapper;
-import org.figuramc.figura.server.packets.Packet;
+import net.minecraftforge.network.EventNetworkChannel;
+import org.figuramc.figura.FiguraMod;
+import org.figuramc.figura.forge.FiguraModClientForge;
 import org.figuramc.figura.server.packets.Packets;
 import org.figuramc.figura.server.packets.Side;
-import org.figuramc.figura.server.packets.handlers.s2c.Handlers;
-import org.figuramc.figura.server.packets.handlers.s2c.S2CPacketHandler;
-import org.figuramc.figura.server.utils.Identifier;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Registers one optional Forge event channel per Figura packet.
+ *
+ * The channel IDs are deliberately the original figura:<packet> IDs. The
+ * Paper bridge registers and routes those exact plugin-message channels.
+ */
 public final class ForgeNetworking {
-    private static Channel<CustomPacketPayload> channel;
+    private static final Map<org.figuramc.figura.server.utils.Identifier, EventNetworkChannel> CHANNELS = new HashMap<>();
 
     private ForgeNetworking() {
     }
 
     public static synchronized void init() {
-        if (channel != null) return;
+        if (!CHANNELS.isEmpty()) return;
 
-        PayloadConnection<CustomPacketPayload> connection = ChannelBuilder
-                .named(ResourceLocation.fromNamespaceAndPath("figura", "fsb"))
-                .networkProtocolVersion(1)
-                .optional()
-                .payloadChannel();
+        Packets.forEachPacket((packetId, descriptor) -> {
+            ResourceLocation minecraftId = ResourceLocation.fromNamespaceAndPath(packetId.namespace(), packetId.path());
+            EventNetworkChannel channel = ChannelBuilder.named(minecraftId)
+                    .networkProtocolVersion(1)
+                    .acceptedVersions((status, version) -> true)
+                    .optional()
+                    .eventNetworkChannel();
 
-        PayloadFlow<RegistryFriendlyByteBuf, CustomPacketPayload> play = connection.play();
-        Packets.forEachPacket((id, descriptor) -> registerPacket(play, id, descriptor));
-        channel = play.build();
-    }
+            CHANNELS.put(packetId, channel);
 
-    private static <P extends Packet> void registerPacket(
-            PayloadFlow<RegistryFriendlyByteBuf, CustomPacketPayload> play,
-            Identifier id,
-            Packets.PacketDescriptor<P> descriptor
-    ) {
-        ResourceLocation resourceLocation = ResourceLocation.fromNamespaceAndPath(id.namespace(), id.path());
-        CustomPacketPayload.Type<PayloadWrapper<P>> type = new CustomPacketPayload.Type<>(resourceLocation);
-        StreamCodec<RegistryFriendlyByteBuf, PayloadWrapper<P>> codec =
-                forgeCodec(new FSBCodec<>(descriptor.constructor()));
-
-        PacketFlow flow = descriptor.side() == Side.BOTH
-                ? null
-                : descriptor.side().sentBy(Side.SERVER) ? PacketFlow.CLIENTBOUND : PacketFlow.SERVERBOUND;
-
-        play.flow(flow).add(type, codec, (payload, context) -> {
-            if (context.isClientSide()) {
-                S2CPacketHandler<P> handler = Handlers.getHandler(resourceLocation);
-                if (handler != null) {
-                    context.enqueueWork(() -> handler.handle(payload.source()));
-                }
+            if (descriptor.side().receivedBy(Side.CLIENT)) {
+                FiguraModClientForge.registerPacketListener(packetId, channel);
             }
-            context.setPacketHandled(true);
         });
+
+        FiguraMod.LOGGER.info("Registered " + CHANNELS.size() + " Forge FSB packet channels");
     }
 
-    private static <P extends Packet> StreamCodec<RegistryFriendlyByteBuf, PayloadWrapper<P>> forgeCodec(
-            FSBCodec<P> delegate
+    public static @Nullable EventNetworkChannel getChannel(
+            org.figuramc.figura.server.utils.Identifier id
     ) {
-        return new StreamCodec<>() {
-            @Override
-            public PayloadWrapper<P> decode(RegistryFriendlyByteBuf buffer) {
-                return delegate.decode(buffer);
-            }
-
-            @Override
-            public void encode(RegistryFriendlyByteBuf buffer, PayloadWrapper<P> payload) {
-                delegate.encode(buffer, payload);
-            }
-        };
-    }
-
-    public static void send(Packet packet) {
-        Channel<CustomPacketPayload> current = channel;
-        if (current == null) {
-            throw new IllegalStateException("Figura FSB networking has not been initialized");
-        }
-        current.send(new PayloadWrapper<>(packet), PacketDistributor.SERVER.noArg());
+        return CHANNELS.get(id);
     }
 }
