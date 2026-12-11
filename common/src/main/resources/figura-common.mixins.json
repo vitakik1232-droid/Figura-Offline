@@ -3,8 +3,7 @@
   "minVersion": "0.8",
   "package": "org.figuramc.figura.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": [
-  ],
+  "mixins": [],
   "client": [
     "AABBInvoker",
     "BiomeAccessor",
@@ -103,9 +102,12 @@
     "sound.SoundEngineMixin",
     "sound.SoundManagerAccessor",
     "sound.SubtitleOverlayMixin",
-    "render.renderers.ItemStackRenderState$LayerRenderStateAccessor"
+    "render.renderers.ItemStackRenderState$LayerRenderStateAccessor",
+    "ServerDataMixin",
+    "gui.EditServerScreenMixin"
   ],
   "server": [
+    "network.server.PlayerListMixin"
   ],
   "injectors": {
     "defaultRequire": 1
