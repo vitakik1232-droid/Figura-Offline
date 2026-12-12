@@ -91,7 +91,6 @@
         "render.PreparedRenderTypeMixin",
         "render.RenderTypeMixin",
         "render.TextureAtlasAccessor",
-        "render.TextureManagerAccessor",
         "render.feature.FeatureRendererDispatcherMixin",
         "render.feature.FlameFeatureRendererMixin",
         "render.feature.ItemFeatureRendererMixin",

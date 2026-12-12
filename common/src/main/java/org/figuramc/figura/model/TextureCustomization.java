@@ -7,8 +7,8 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import org.figuramc.figura.avatar.Avatar;
@@ -50,15 +50,14 @@ public class TextureCustomization {
         // is there a way to check if an atlas exists without getAtlas? cause that is the only thing that will cause an error, and try catch blocks can be pricy
         try {
             // will throw an error if the resource location is not a texture atlas, ignored anyway
-            AbstractTexture atlas = Minecraft.getInstance().getTextureManager().getTexture(resourceLocation);
-            if (!(atlas instanceof TextureAtlas))
-                throw new LuaError("Resource is not a texture atlas: " + resourceLocation);
+            TextureHandle atlasHandle = Minecraft.getInstance().getTextureManager().getTexture(resourceLocation);
+            if (!(atlasHandle instanceof TextureResources atlas))
+                throw new LuaError("Resource is not a texture resource: " + resourceLocation);
 
-            GpuTexture atlasGpuTexture = atlas.getTexture();
-            TextureAtlasAccessor atlasAccessor = (TextureAtlasAccessor) atlas;
-            NativeImage nativeImage = new NativeImage(atlasAccessor.figura$getWidth(), atlasAccessor.figura$getHeight(), false);
-            int width = atlasAccessor.figura$getWidth();
-            int height = atlasAccessor.figura$getHeight();
+            GpuTexture atlasGpuTexture = atlas.texture();
+            int width = atlasGpuTexture.getWidth(0);
+            int height = atlasGpuTexture.getHeight(0);
+            NativeImage nativeImage = new NativeImage(width, height, false);
 
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
             GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Atlas Read Buffer", 9, (long) width * height * atlasGpuTexture.getFormat().blockSize());
