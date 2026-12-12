@@ -11,6 +11,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import org.figuramc.figura.FiguraMod;
 import org.figuramc.figura.backend2.FSBNeoForge;
@@ -18,6 +19,10 @@ import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.avatar.AvatarManager;
 import org.figuramc.figura.config.ConfigManager;
 import org.figuramc.figura.config.neoforge.ModConfig;
+import org.figuramc.figura.gui.FiguraHudRenderState;
+import org.figuramc.figura.gui.FiguraHudRenderer;
+import org.figuramc.figura.gui.FiguraPortraitRenderState;
+import org.figuramc.figura.gui.FiguraPortraitRenderer;
 import org.figuramc.figura.gui.neoforge.GuiOverlay;
 import org.figuramc.figura.gui.neoforge.GuiUnderlay;
 import org.figuramc.figura.utils.neoforge.FiguraResourceListenerImpl;
@@ -35,6 +40,12 @@ public class FiguraModClientNeoForge extends FiguraMod {
         new FSBNeoForge();
         onClientInit();
         ModConfig.registerConfigScreen();
+    }
+
+    @SubscribeEvent
+    public static void registerPictureInPictureRenderers(RegisterPictureInPictureRenderersEvent event) {
+        event.register(FiguraPortraitRenderState.class, FiguraPortraitRenderer::new);
+        event.register(FiguraHudRenderState.class, FiguraHudRenderer::new);
     }
 
     @SubscribeEvent
