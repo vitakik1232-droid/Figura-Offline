@@ -25,7 +25,7 @@ import org.figuramc.figura.utils.neoforge.FiguraResourceListenerImpl;
 import java.util.ArrayList;
 import java.util.List;
 
-@EventBusSubscriber(modid = FiguraMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = FiguraMod.MOD_ID, value = Dist.CLIENT)
 public class FiguraModClientNeoForge extends FiguraMod {
     // keybinds stored here
     public static List<KeyMapping> KEYBINDS = new ArrayList<>();
@@ -39,13 +39,13 @@ public class FiguraModClientNeoForge extends FiguraMod {
 
     @SubscribeEvent
     public static void registerResourceListener(AddClientReloadListenersEvent event) {
-        getResourceListeners().forEach(figuraResourceListener -> event.addListener(FiguraIdentifier.of(FiguraMod.MOD_ID, figuraResourceListener.id()), (FiguraResourceListenerImpl)figuraResourceListener));
+        getResourceListeners().forEach(figuraResourceListener -> event.addListener(Identifier.fromNamespaceAndPath(FiguraMod.MOD_ID, figuraResourceListener.id()), (FiguraResourceListenerImpl)figuraResourceListener));
     }
 
     @SubscribeEvent
     public static void registerOverlays(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(FiguraIdentifier.of(FiguraMod.MOD_ID, "figura_overlay"), new GuiOverlay());
-        event.registerBelowAll(FiguraIdentifier.of(FiguraMod.MOD_ID, "figura_underlay"), new GuiUnderlay());
+        event.registerAboveAll(Identifier.fromNamespaceAndPath(FiguraMod.MOD_ID, "figura_overlay"), new GuiOverlay());
+        event.registerBelowAll(Identifier.fromNamespaceAndPath(FiguraMod.MOD_ID, "figura_underlay"), new GuiUnderlay());
     }
 
     private static final List<Identifier> vanillaOverlays = new ArrayList<>();
