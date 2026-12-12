@@ -24,16 +24,16 @@ dependencies {
     include(implementation("com.github.FiguraMC.luaj:luaj-jse:$luaj-figura"))
     include(implementation("com.neovisionaries:nv-websocket-client:$nv_websocket"))
     include(implementation(annotationProcessor("io.github.llamalad7:mixinextras-fabric:0.5.5")))
-    include(modImplementation("me.lucko:fabric-permissions-api:0.3.1"))
+    include(implementation("me.lucko:fabric-permissions-api:0.3.1"))
 
-    modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
-    include(modImplementation(fabricApi.module("fabric-api-base", rootProject.fabric_api)))
-    include(modImplementation(fabricApi.module("fabric-command-api-v2", rootProject.fabric_api)))
-    include(modImplementation(fabricApi.module("fabric-key-binding-api-v1", rootProject.fabric_api)))
-    include(modImplementation(fabricApi.module("fabric-resource-loader-v0", rootProject.fabric_api)))
-    include(modImplementation(fabricApi.module("fabric-networking-api-v1", rootProject.fabric_api)))
+    implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    include(implementation(fabricApi.module("fabric-api-base", rootProject.fabric_api)))
+    include(implementation(fabricApi.module("fabric-command-api-v2", rootProject.fabric_api)))
+    include(implementation(fabricApi.module("fabric-key-binding-api-v1", rootProject.fabric_api)))
+    include(implementation(fabricApi.module("fabric-resource-loader-v0", rootProject.fabric_api)))
+    include(implementation(fabricApi.module("fabric-networking-api-v1", rootProject.fabric_api)))
 
-    modCompileOnly("maven.modrinth:modmenu:$modmenu")
+    compileOnly("maven.modrinth:modmenu:$modmenu")
 
     common(project(path: ":common", configuration: "namedElements")) { transitive false }
     shadowCommon(project(path: ":common", configuration: "transformProductionFabric")) { transitive false }
