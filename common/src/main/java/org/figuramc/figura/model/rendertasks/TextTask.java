@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
 import org.figuramc.figura.FiguraMod;
@@ -19,6 +19,7 @@ import org.figuramc.figura.lua.docs.LuaTypeDoc;
 import org.figuramc.figura.math.vector.FiguraVec3;
 import org.figuramc.figura.math.vector.FiguraVec4;
 import org.figuramc.figura.model.FiguraModelPart;
+import org.figuramc.figura.model.FiguraVertexConsumerProvider;
 import org.figuramc.figura.utils.ColorUtils;
 import org.figuramc.figura.utils.LuaUtils;
 import org.figuramc.figura.utils.TextUtils;
@@ -52,7 +53,7 @@ public class TextTask extends RenderTask {
     }
 
     @Override
-    public void render(PoseStack poseStack, MultiBufferSource buffer, int light, int overlay) {
+    public void render(PoseStack poseStack, FiguraVertexConsumerProvider buffer, int light, int overlay) {
         if (opacity == 0) return; // lol
 
         // prepare matrices
@@ -63,21 +64,36 @@ public class TextTask extends RenderTask {
         Font font = Minecraft.getInstance().font;
         int l = this.customization.light != null ? this.customization.light : light;
         int bg = backgroundColor != null ? ColorUtils.intRGBAToIntARGB(backgroundColor) : background ? (int) (Minecraft.getInstance().options.getBackgroundOpacity(0.25f) * 0xFF) << 24 : 0;
-        int out = outlineColor != null ? outlineColor : 0x202020;
+        int out = (outlineColor != null ? outlineColor : 0x202020) | 0xFF000000;
         int op = opacity << 24 | 0xFFFFFF;
         Font.DisplayMode displayMode = seeThrough ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.POLYGON_OFFSET;
         float vertexOffset = outline ? FiguraMod.VERTEX_OFFSET : 0f;
+
+        Font.GlyphVisitor visitor = new Font.GlyphVisitor() {
+            @Override
+            public void acceptRenderable(TextRenderable renderable) {
+                VertexConsumer vc = buffer.getBuffer(renderable.renderType(displayMode));
+                renderable.render(matrix, vc, l, false);
+            }
+        };
+
+        Matrix4f fillMatrix = outline ? new Matrix4f(matrix).translate(0f, 0f, 0.03f) : matrix;
+        Font.GlyphVisitor fillVisitor = new Font.GlyphVisitor() {
+            @Override
+            public void acceptRenderable(TextRenderable renderable) {
+                VertexConsumer vc = buffer.getBuffer(renderable.renderType(displayMode));
+                renderable.render(fillMatrix, vc, l, false);
+            }
+        };
 
         // background
         if (bg != 0) {
             int offset = alignment.apply(cacheWidth);
             float x1 = -1 - offset;
             float x2 = cacheWidth - offset;
-            VertexConsumer vertexConsumer = buffer.getBuffer(seeThrough ? RenderTypes.textBackgroundSeeThrough() : RenderTypes.textBackground());
-            vertexConsumer.addVertex(matrix, x1, -1f, vertexOffset).setColor(bg).setLight(l);
-            vertexConsumer.addVertex(matrix, x1, cacheHeight, vertexOffset).setColor(bg).setLight(l);
-            vertexConsumer.addVertex(matrix, x2, cacheHeight, vertexOffset).setColor(bg).setLight(l);
-            vertexConsumer.addVertex(matrix, x2, -1f, vertexOffset).setColor(bg).setLight(l);
+            TextRenderable backgroundEffect = font.prepareBackground(x1, -1f, x2, cacheHeight, bg);
+            VertexConsumer vc = buffer.getBuffer(backgroundEffect.renderType(displayMode));
+            backgroundEffect.render(matrix, vc, l, false);
         }
 
         // text
@@ -86,11 +102,17 @@ public class TextTask extends RenderTask {
             int x = -alignment.apply(font, text);
 
             if (outline) {
-                font.drawInBatch8xOutline(text.getVisualOrderText(), x, j, -1, out, matrix, buffer, l);
-                if (seeThrough)
-                    font.drawInBatch(text, x, j, op, shadow, matrix, buffer, displayMode, 0, l);
+                Font.PreparedText outlinePrepared = font.prepare8xTextOutline(text.getVisualOrderText(), x, j, out);
+
+                outlinePrepared.visit(visitor);
+
+                Font.PreparedText prepared = font.prepareText(text.getVisualOrderText(), x, j, op, shadow, false, 0);
+
+                prepared.visit(fillVisitor);
             } else {
-                font.drawInBatch(text, x, j, op, shadow, matrix, buffer, displayMode, 0, l);
+                Font.PreparedText prepared = font.prepareText(text.getVisualOrderText(), x, j, op, shadow, false, 0);
+
+                prepared.visit(visitor);
             }
         }
     }

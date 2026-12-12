@@ -123,6 +123,7 @@ public class Animation {
 
     private void compileCode() {
         Iterator<Map.Entry<Float, String>> iter = codeFrameQueue.entrySet().iterator();
+
         while (iter.hasNext()) {
             Map.Entry<Float, String> item = iter.next();
             try {
@@ -148,7 +149,9 @@ public class Animation {
     public void playCode(float minTime, float maxTime) {
         if (owner.luaRuntime == null)
             return;
+
         compileCode();
+
         if (codeFrames.isEmpty())
             return;
 

@@ -1,12 +1,11 @@
 package org.figuramc.figura.model.rendering.texture;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.AddressMode;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.textures.AddressMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.GpuFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.MipmapStrategy;
 import net.minecraft.client.renderer.texture.SimpleTexture;
@@ -40,7 +39,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Base64;
-import java.util.Objects;
 import java.util.UUID;
 
 @LuaWhitelist
@@ -67,7 +65,7 @@ public class FiguraTexture extends SimpleTexture {
     private boolean isClosed = false;
 
     public FiguraTexture(Avatar owner, String name, byte[] data) {
-        super(new FiguraIdentifier("avatar_tex/" + owner.owner + "/" + UUID.randomUUID()));
+        super(FiguraIdentifier.of("avatar_tex/" + owner.owner + "/" + UUID.randomUUID()));
 
         // Read image from wrapper
         NativeImage image;
@@ -87,14 +85,14 @@ public class FiguraTexture extends SimpleTexture {
     }
 
     public FiguraTexture(Avatar owner, String name, int width, int height) {
-        super(new FiguraIdentifier("avatar_tex/" + owner.owner + "/" + UUID.randomUUID()));
+        super(FiguraIdentifier.of("avatar_tex/" + owner.owner + "/" + UUID.randomUUID()));
         this.nativeImageTexture = new NativeImage(width, height, true);
         this.name = name;
         this.owner = owner;
     }
 
     public FiguraTexture(Avatar owner, String name, NativeImage image) {
-        super(new FiguraIdentifier("avatar_tex/" + owner.owner + "/custom/" + UUID.randomUUID()));
+        super(FiguraIdentifier.of("avatar_tex/" + owner.owner + "/custom/" + UUID.randomUUID()));
         this.nativeImageTexture = image;
         this.name = name;
         this.owner = owner;
@@ -111,7 +109,7 @@ public class FiguraTexture extends SimpleTexture {
     }
 
     public void closeFromRenderThread() {
-        Minecraft.getInstance().execute(this::close);
+        Minecraft.getInstance().execute(this::unload);
     }
 
     @Override
@@ -128,7 +126,13 @@ public class FiguraTexture extends SimpleTexture {
             backup.close();
 
         super.close();
-        ((TextureManagerAccessor) Minecraft.getInstance().getTextureManager()).getByPath().remove(this.getLocation());
+    }
+
+    public void unload() {
+        if (registered) {
+            ((TextureManagerAccessor) Minecraft.getInstance().getTextureManager()).getByPath().remove(this.getLocation());
+        }
+        this.close();
     }
 
     public void uploadIfDirty(boolean clamp, boolean blur) {
@@ -151,7 +155,8 @@ public class FiguraTexture extends SimpleTexture {
     @Override
     protected void doLoad(NativeImage nativeImage) {
         GpuDevice gpuDevice = RenderSystem.getDevice();
-        this.texture = gpuDevice.createTexture(this.resourceId()::toString, 5, TextureFormat.RGBA8, nativeImage.getWidth(), nativeImage.getHeight(), 1, 1);
+
+        this.texture = gpuDevice.createTexture(this.resourceId()::toString, 5, GpuFormat.RGBA8_UNORM, nativeImage.getWidth(), nativeImage.getHeight(), 1, 1);
         this.textureView = gpuDevice.createTextureView(this.texture);
         gpuDevice.createCommandEncoder().writeToTexture(this.texture, nativeImage);
     }
@@ -167,6 +172,7 @@ public class FiguraTexture extends SimpleTexture {
     }
 
     public NativeImage copy() {
+        if (nativeImageTexture == null) return null;
         NativeImage image = new NativeImage(nativeImageTexture.format(), nativeImageTexture.getWidth(), nativeImageTexture.getHeight(), true);
         image.copyFrom(nativeImageTexture);
         return image;
@@ -347,10 +353,10 @@ public class FiguraTexture extends SimpleTexture {
                 color.transform(matrix);
 
                 if (clip) {
-                    color.x = Math.max(0, Math.min(color.x, 1));
-                    color.y = Math.max(0, Math.min(color.y, 1));
-                    color.z = Math.max(0, Math.min(color.z, 1));
-                    color.w = Math.max(0, Math.min(color.w, 1));
+                    color.x = Math.clamp(color.x, 0, 1);
+                    color.y = Math.clamp(color.y, 0, 1);
+                    color.z = Math.clamp(color.z, 0, 1);
+                    color.w = Math.clamp(color.w, 0, 1);
                 }
 
                 setPixel(j, i, color, null, null, null);

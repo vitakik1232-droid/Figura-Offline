@@ -1,12 +1,11 @@
 package org.figuramc.figura.gui.widgets;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,8 +20,8 @@ import org.joml.Vector3f;
 
 public class EntityPreview extends AbstractContainerElement {
 
-    public static final Identifier UNKNOWN = new FiguraIdentifier("textures/gui/unknown_entity.png");
-    public static final Identifier OVERLAY = new FiguraIdentifier("textures/gui/entity_overlay.png");
+    public static final Identifier UNKNOWN = FiguraIdentifier.of("textures/gui/unknown_entity.png");
+    public static final Identifier OVERLAY = FiguraIdentifier.of("textures/gui/entity_overlay.png");
 
     // properties
     private LivingEntity entity;
@@ -64,20 +63,20 @@ public class EntityPreview extends AbstractContainerElement {
         children.add(button = new SwitchButton(
                 x + 4, y + 4, 16, 16,
                 0, 0, 16,
-                new FiguraIdentifier("textures/gui/expand.png"),
+                FiguraIdentifier.of("textures/gui/expand.png"),
                 48, 32,
                 FiguraText.of("gui.expand"),
                 bx -> {
                     if (button.isToggled()) {
-                        Minecraft.getInstance().setScreen(new AvatarScreen(scale, pitch, yaw, this.entity, parentScreen));
+                        Minecraft.getInstance().gui.setScreen(new AvatarScreen(scale, pitch, yaw, this.entity, parentScreen));
                     } else {
-                        Minecraft.getInstance().setScreen(parentScreen);
+                        Minecraft.getInstance().gui.setScreen(parentScreen);
                     }
                 }));
     }
 
     @Override
-    public void render(GuiGraphics gui, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
         if (!this.isVisible())
             return;
 
@@ -112,7 +111,7 @@ public class EntityPreview extends AbstractContainerElement {
 
         gui.disableScissor();
 
-        super.render(gui, mouseX, mouseY, delta);
+        super.extractRenderState(gui, mouseX, mouseY, delta);
     }
 
     @Override
@@ -129,7 +128,7 @@ public class EntityPreview extends AbstractContainerElement {
 
         switch (button) {
             // left click - rotate
-            case 0 -> {
+            case InputConstants.MOUSE_BUTTON_LEFT -> {
                 // set anchor rotation
 
                 // get starter mouse pos
@@ -145,7 +144,7 @@ public class EntityPreview extends AbstractContainerElement {
             }
 
             // right click - move
-            case 1 -> {
+            case InputConstants.MOUSE_BUTTON_RIGHT -> {
                 // get starter mouse pos
                 dragDeltaX = (float) mouseX;
                 dragDeltaY = (float) mouseY;
@@ -159,7 +158,7 @@ public class EntityPreview extends AbstractContainerElement {
             }
 
             // middle click - reset pos
-            case 2 -> {
+            case InputConstants.MOUSE_BUTTON_MIDDLE -> {
                 isRotating = false;
                 isDragging = false;
                 anchorX = 0f;
@@ -183,13 +182,13 @@ public class EntityPreview extends AbstractContainerElement {
     public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
         int button = mouseButtonEvent.button();
         // left click - stop rotating
-        if (button == 0) {
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) {
             isRotating = false;
             return true;
         }
 
         // right click - stop dragging
-        else if (button == 1) {
+        else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             isDragging = false;
             return true;
         }

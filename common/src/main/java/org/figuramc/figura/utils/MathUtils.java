@@ -1,10 +1,11 @@
 package org.figuramc.figura.utils;
 
+import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
 import org.figuramc.figura.config.Configs;
-import org.figuramc.figura.ducks.GameRendererAccessor;
 import org.figuramc.figura.math.matrix.FiguraMat2;
 import org.figuramc.figura.math.matrix.FiguraMat3;
 import org.figuramc.figura.math.matrix.FiguraMat4;
@@ -71,7 +72,7 @@ public class MathUtils {
     }
 
     public static FiguraVec3 toCameraSpace(FiguraVec3 vec) {
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        Camera camera = Minecraft.getInstance().gameRenderer.mainCamera();
 
         FiguraMat3 transformMatrix = FiguraMat3.of().set(new Matrix3f().rotation(camera.rotation()));
         Vec3 pos = camera.position();
@@ -87,7 +88,7 @@ public class MathUtils {
 
     public static FiguraVec4 worldToScreenSpace(FiguraVec3 worldSpace) {
         Minecraft minecraft = Minecraft.getInstance();
-        Camera camera = minecraft.gameRenderer.getMainCamera();
+        Camera camera = minecraft.gameRenderer.mainCamera();
         Matrix3f transformMatrix = new Matrix3f().rotation(camera.rotation());
         transformMatrix.scale(-1, 1,-1);
         transformMatrix.invert();
@@ -98,7 +99,9 @@ public class MathUtils {
         transformMatrix.transform(camSpace);
 
         Vector4f projectiveCamSpace = new Vector4f(camSpace, 1f);
-        Matrix4f projMat = minecraft.gameRenderer.getProjectionMatrix((float) ((GameRendererAccessor) minecraft.gameRenderer).figura$getFov(camera, minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(false), true));
+        Window window = minecraft.getWindow();
+        float aspect = window.getWidth() / (float) Math.max(window.getHeight(), 1);
+        Matrix4f projMat = new Matrix4f().perspective((float) Math.toRadians(camera.getFov()), aspect, 0.05f, 1024f);
         projMat.transform(projectiveCamSpace);
         float w = projectiveCamSpace.w();
 
@@ -142,9 +145,9 @@ public class MathUtils {
 
     public static FiguraVec3 clamp(FiguraVec3 val, double min, double max) {
         return FiguraVec3.of(
-                Math.min(Math.max(val.x, min), max),
-                Math.min(Math.max(val.y, min), max),
-                Math.min(Math.max(val.z, min), max)
+                Math.clamp(val.x, min, max),
+                Math.clamp(val.y, min, max),
+                Math.clamp(val.z, min, max)
         );
     }
 

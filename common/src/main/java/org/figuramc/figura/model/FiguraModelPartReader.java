@@ -45,7 +45,7 @@ public class FiguraModelPartReader {
             Byte inheritedFormatVersion
     ) {
         // if not present, assume v4
-        byte formatVersion = partCompound.contains("_v") ? partCompound.getByte("_v").orElse((byte)0) :
+        byte formatVersion = partCompound.contains("_v") ? partCompound.getByte("_v").orElseThrow() :
                 inheritedFormatVersion == null ? BlockbenchCommonTypes.FORMAT_V4 : inheritedFormatVersion;
 
         // Read name
@@ -133,8 +133,7 @@ public class FiguraModelPartReader {
                 CompoundTag compound = (CompoundTag) tag;
                 Animation animation;
 
-                if (!compound.contains("id") || !compound.contains("data") || (animation = owner.animations.get(compound.getIntOr(
-                        "id", 0))) == null)
+                if (!compound.contains("id") || !compound.contains("data") || (animation = owner.animations.get(compound.getIntOr("id", 0))) == null)
                     continue;
 
                 CompoundTag animNbt = compound.getCompoundOrEmpty("data");
@@ -226,7 +225,7 @@ public class FiguraModelPartReader {
         } else {
             return Pair.of(
                     null,
-                    new String[]{keyframeVec.getStringOr(0, ""), keyframeVec.getStringOr(1, ""), keyframeVec.getStringOr(2, "")}
+                    new String[]{keyframeVec.getString(0).orElse(""), keyframeVec.getString(1).orElse(""), keyframeVec.getString(2).orElse("")}
             );
         }
     }
@@ -318,11 +317,9 @@ public class FiguraModelPartReader {
         if (tag.contains(name)) {
             ListTag list = (ListTag) tag.get(name);
             switch (list.getFirst().getId()) {
-                case Tag.TAG_FLOAT ->
-                        target.set((Object) list.getFloatOr(0, 0.0f), list.getFloatOr(1, 0.0f), list.getFloatOr(2, 0.0f), list.getFloatOr(3, 0.0f));
+                case Tag.TAG_FLOAT -> target.set((Object) list.getFloatOr(0, 0.0f), list.getFloatOr(1, 0.0f), list.getFloatOr(2, 0.0f), list.getFloatOr(3, 0.0f));
                 case Tag.TAG_INT -> target.set((Object) list.getIntOr(0, 0), list.getIntOr(1, 0), list.getIntOr(2, 0), list.getIntOr(3, 0));
-                case Tag.TAG_SHORT ->
-                        target.set((Object) list.getShortOr(0, (short) 0), list.getShortOr(1, (short) 0), list.getShortOr(2, (short) 0), list.getShortOr(3, (short) 0));
+                case Tag.TAG_SHORT -> target.set((Object) list.getShortOr(0, (short) 0), list.getShortOr(1, (short) 0), list.getShortOr(2, (short) 0), list.getShortOr(3, (short) 0));
                 case Tag.TAG_BYTE -> target.set(
                         ((ByteTag) list.get(0)).byteValue(),
                         ((ByteTag) list.get(1)).byteValue(),
@@ -348,42 +345,42 @@ public class FiguraModelPartReader {
     }
 
     private static final Map<String, FiguraVec3[]> faceData = ImmutableMap.of( // booze 🥴
-            "n", new FiguraVec3[]{
+            "n", new FiguraVec3[] {
                     FiguraVec3.of(1, 0, 0),
                     FiguraVec3.of(0, 0, 0),
                     FiguraVec3.of(0, 1, 0),
                     FiguraVec3.of(1, 1, 0),
                     FiguraVec3.of(0, 0, -1)
             },
-            "s", new FiguraVec3[]{
+            "s", new FiguraVec3[] {
                     FiguraVec3.of(0, 0, 1),
                     FiguraVec3.of(1, 0, 1),
                     FiguraVec3.of(1, 1, 1),
                     FiguraVec3.of(0, 1, 1),
                     FiguraVec3.of(0, 0, 1)
             },
-            "e", new FiguraVec3[]{
+            "e", new FiguraVec3[] {
                     FiguraVec3.of(1, 0, 1),
                     FiguraVec3.of(1, 0, 0),
                     FiguraVec3.of(1, 1, 0),
                     FiguraVec3.of(1, 1, 1),
                     FiguraVec3.of(1, 0, 0)
             },
-            "w", new FiguraVec3[]{
+            "w", new FiguraVec3[] {
                     FiguraVec3.of(0, 0, 0),
                     FiguraVec3.of(0, 0, 1),
                     FiguraVec3.of(0, 1, 1),
                     FiguraVec3.of(0, 1, 0),
                     FiguraVec3.of(-1, 0, 0)
             },
-            "u", new FiguraVec3[]{
+            "u", new FiguraVec3[] {
                     FiguraVec3.of(0, 1, 1),
                     FiguraVec3.of(1, 1, 1),
                     FiguraVec3.of(1, 1, 0),
                     FiguraVec3.of(0, 1, 0),
                     FiguraVec3.of(0, 1, 0)
             },
-            "d", new FiguraVec3[]{
+            "d", new FiguraVec3[] {
                     FiguraVec3.of(0, 0, 0),
                     FiguraVec3.of(1, 0, 0),
                     FiguraVec3.of(1, 0, 1),

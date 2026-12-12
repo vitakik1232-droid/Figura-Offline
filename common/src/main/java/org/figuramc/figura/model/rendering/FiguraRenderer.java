@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -16,8 +16,10 @@ import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.math.matrix.FiguraMat3;
 import org.figuramc.figura.math.matrix.FiguraMat4;
 import org.figuramc.figura.model.FiguraModelPart;
+import org.figuramc.figura.model.FiguraVertexConsumerProvider;
 import org.figuramc.figura.model.ParentType;
 import org.figuramc.figura.model.VanillaModelData;
+import org.figuramc.figura.model.rendering.nodeRenderer.FiguraSubmission;
 import org.figuramc.figura.model.rendering.texture.FiguraTexture;
 import org.figuramc.figura.model.rendering.texture.FiguraTextureSet;
 import org.joml.Matrix3f;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
@@ -57,7 +60,10 @@ public abstract class FiguraRenderer {
     public FiguraMat3 normalMat = FiguraMat3.of();
 
     // matrices
-    public MultiBufferSource bufferSource;
+    public FiguraSubmission lastSubmission;
+    public SubmitNodeCollector currentSubmitNodeCollector;
+    public int outlineColor = 0;
+    public FiguraVertexConsumerProvider currentVertexConsumerProvider;
     public VanillaModelData vanillaModelData = new VanillaModelData();
 
     public PartFilterScheme currentFilterScheme;
@@ -86,9 +92,9 @@ public abstract class FiguraRenderer {
 
         // src files
         for (String key : src.keySet()) {
-            byte[] bytes = src.getByteArray(key).get();
-            if (bytes.length > 0) {
-                textures.put(key, new FiguraTexture(avatar, key, bytes));
+            Optional<byte[]> maybeBytes = src.getByteArray(key);
+            if (maybeBytes.isPresent() && maybeBytes.get().length > 0) {
+                textures.put(key, new FiguraTexture(avatar, key, maybeBytes.get()));
             } else {
                 ListTag size = src.getListOrEmpty(key);
                 textures.put(key, new FiguraTexture(avatar, key, size.getIntOr(0, 0), size.getIntOr(1, 0)));
@@ -145,7 +151,7 @@ public abstract class FiguraRenderer {
         for (FiguraTextureSet set : textureSets)
             set.clean();
         for (FiguraTexture texture : customTextures.values())
-            texture.close();
+            texture.unload();
     }
 
     public void invalidate() {
@@ -195,7 +201,7 @@ public abstract class FiguraRenderer {
      */
     public static FiguraMat4 worldToViewMatrix() {
         Minecraft client = Minecraft.getInstance();
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         Quaternionf rot = new Quaternionf(camera.rotation());
         rot.x *= -1;
         rot.z *= -1;
@@ -214,32 +220,47 @@ public abstract class FiguraRenderer {
      */
     public static FiguraMat4 worldToCameraPosMatrix() {
         Minecraft client = Minecraft.getInstance();
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         FiguraMat4 result = FiguraMat4.of();
         Vec3 cameraPos = camera.position().scale(-1);
         result.translate(cameraPos.x, cameraPos.y, cameraPos.z);
         return result;
     }
 
-    public void setupRenderer(PartFilterScheme currentFilterScheme, MultiBufferSource bufferSource, PoseStack matrices, float tickDelta, int light, float alpha, int overlay, boolean translucent, boolean glowing) {
-        this.setupRenderer(currentFilterScheme, bufferSource, tickDelta, light, alpha, overlay, translucent, glowing);
+    public void setupRenderer(PartFilterScheme currentFilterScheme, SubmitNodeCollector collector, PoseStack matrices, float tickDelta, int light, float alpha, int overlay, boolean translucent, boolean glowing, int outlineColor) {
+        this.setupRenderer(currentFilterScheme, collector, tickDelta, light, alpha, overlay, translucent, glowing, outlineColor);
         this.setMatrices(matrices);
     }
 
-    public void setupRenderer(PartFilterScheme currentFilterScheme, MultiBufferSource bufferSource, PoseStack matrices, float tickDelta, int light, float alpha, int overlay, boolean translucent, boolean glowing, double camX, double camY, double camZ) {
-        this.setupRenderer(currentFilterScheme, bufferSource, tickDelta, light, alpha, overlay, translucent, glowing);
+    public void setupRenderer(PartFilterScheme currentFilterScheme, SubmitNodeCollector collector, PoseStack matrices, float tickDelta, int light, float alpha, int overlay, boolean translucent, boolean glowing, int outlineColor, double camX, double camY, double camZ) {
+        this.setupRenderer(currentFilterScheme, collector, tickDelta, light, alpha, overlay, translucent, glowing, outlineColor);
         this.setMatrices(camX, camY, camZ, matrices);
     }
 
-    private void setupRenderer(PartFilterScheme currentFilterScheme, MultiBufferSource bufferSource, float tickDelta, int light, float alpha, int overlay, boolean translucent, boolean glowing) {
+    public void setupRenderer(PartFilterScheme currentFilterScheme, FiguraVertexConsumerProvider bufferProvider, PoseStack matrices, float tickDelta, int light, float alpha, int overlay, boolean translucent, boolean glowing) {
         this.currentFilterScheme = currentFilterScheme;
-        this.bufferSource = bufferSource;
+        this.currentSubmitNodeCollector = null;
+        this.currentVertexConsumerProvider = bufferProvider;
+        this.outlineColor = 0;
         this.tickDelta = tickDelta;
         this.light = light;
         this.alpha = alpha;
         this.overlay = overlay;
         this.translucent = translucent;
         this.glowing = glowing;
+        this.setMatrices(matrices);
+    }
+
+    private void setupRenderer(PartFilterScheme currentFilterScheme, SubmitNodeCollector collector, float tickDelta, int light, float alpha, int overlay, boolean translucent, boolean glowing, int outlineColor) {
+        this.currentFilterScheme = currentFilterScheme;
+        this.currentSubmitNodeCollector = collector;
+        this.tickDelta = tickDelta;
+        this.light = light;
+        this.alpha = alpha;
+        this.overlay = overlay;
+        this.translucent = translucent;
+        this.glowing = glowing;
+        this.outlineColor = outlineColor;
     }
 
     public void setMatrices(PoseStack matrices) {

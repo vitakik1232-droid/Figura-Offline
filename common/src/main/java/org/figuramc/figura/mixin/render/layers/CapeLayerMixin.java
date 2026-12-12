@@ -2,27 +2,22 @@ package org.figuramc.figura.mixin.render.layers;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.CapeLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.avatar.AvatarManager;
 import org.figuramc.figura.ducks.FiguraEntityRenderStateExtension;
 import org.figuramc.figura.ducks.FiguraSubmitCallBackExtension;
-import org.figuramc.figura.ducks.NodeCollectorExtension;
 import org.figuramc.figura.ducks.PlayerModelCapeAccessor;
 import org.figuramc.figura.lua.api.vanilla_model.VanillaPart;
 import org.figuramc.figura.mixin.ClientAvatarStateAccessor;
@@ -38,15 +33,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(CapeLayer.class)
 public abstract class CapeLayerMixin extends RenderLayer<AvatarRenderState, PlayerModel> {
-
     @Shadow @Final private HumanoidModel<AvatarRenderState> model;
 
     public CapeLayerMixin(RenderLayerParent<AvatarRenderState, PlayerModel> renderLayerParent) {
         super(renderLayerParent);
     }
-
-    @Unique
-    private Avatar avatar;
 
     @Inject(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V", at = @At("HEAD"))
     private void preRender(PoseStack pose, SubmitNodeCollector submitNodeCollector, int i, AvatarRenderState playerRenderState, float f, float g, CallbackInfo ci) {
@@ -54,8 +45,8 @@ public abstract class CapeLayerMixin extends RenderLayer<AvatarRenderState, Play
         if (playerRenderState.isInvisible || itemStack.is(Items.ELYTRA))
             return;
 
-        avatar = AvatarManager.getAvatar(playerRenderState);
-        if (avatar == null)
+        Avatar localAvatar = AvatarManager.getAvatar(playerRenderState);
+        if (localAvatar == null)
             return;
 
         // Acquire reference to fake cloak
@@ -98,7 +89,7 @@ public abstract class CapeLayerMixin extends RenderLayer<AvatarRenderState, Play
         // If someone wants to spend the time to correct these inaccuracies for us, feel free to make a pull request.
 
         // pos
-        if (itemStack.isEmpty() || (avatar.luaRuntime != null && !avatar.luaRuntime.vanilla_model.CHESTPLATE_BODY.checkVisible())) {
+        if (itemStack.isEmpty() || (localAvatar.luaRuntime != null && !localAvatar.luaRuntime.vanilla_model.CHESTPLATE_BODY.checkVisible())) {
             if (entity.isCrouching()) {
                 q += 25f;
                 fakeCloak.y = 2.25f;
@@ -121,7 +112,7 @@ public abstract class CapeLayerMixin extends RenderLayer<AvatarRenderState, Play
         float finalS = s;
         float finalQ = q;
 
-        FiguraSubmitCallBackExtension submitCallBackExtension = (FiguraSubmitCallBackExtension) (Object) realCloak;
+        FiguraSubmitCallBackExtension submitCallBackExtension = (FiguraSubmitCallBackExtension) (Object) model;
 
         submitCallBackExtension.figura$addPreRenderingCallback((multiBufferSource, poseStack) -> {
             // rot
@@ -132,16 +123,16 @@ public abstract class CapeLayerMixin extends RenderLayer<AvatarRenderState, Play
             );
 
             // Copy rotations from fake cloak
-            if (avatar.luaRuntime != null) {
-                VanillaPart part = avatar.luaRuntime.vanilla_model.CAPE;
+            if (localAvatar.luaRuntime != null) {
+                VanillaPart part = localAvatar.luaRuntime.vanilla_model.CAPE;
                 part.save(model);
-                if (avatar.permissions.get(Permissions.VANILLA_MODEL_EDIT) == 1)
+                if (localAvatar.permissions.get(Permissions.VANILLA_MODEL_EDIT) == 1)
                     part.preTransform(model);
             }
 
             // Setup visibility for real cloak
-            if (RenderUtils.vanillaModelAndScript(avatar))
-                avatar.luaRuntime.vanilla_model.CAPE.posTransform(model);
+            if (RenderUtils.vanillaModelAndScript(localAvatar))
+                localAvatar.luaRuntime.vanilla_model.CAPE.posTransform(model);
 
             return true;
         });
@@ -150,34 +141,40 @@ public abstract class CapeLayerMixin extends RenderLayer<AvatarRenderState, Play
         poseStack.pushPose();
         poseStack.last().set(pose.last());
 
-        ((NodeCollectorExtension)submitNodeCollector).submitFiguraModel(avatar, playerRenderState, (avatar, renderState, multiBufferSource) -> {
-            // rot
-            fakeCloak.setRotation(
-                    (float) Math.toRadians(6f + finalR / 2f + finalQ),
-                    (float) -Math.toRadians(finalS / 2f),
-                    (float) Math.toRadians(finalS / 2f)
-            );
+        fakeCloak.setRotation(
+            (float) Math.toRadians(6f + finalR / 2f + finalQ),
+            (float) -Math.toRadians(finalS / 2f),
+            (float) Math.toRadians(finalS / 2f)
+        );
 
-            // Copy rotations from fake cloak
-            if (avatar.luaRuntime != null) {
-                VanillaPart part = avatar.luaRuntime.vanilla_model.CAPE;
-                part.save(model);
-                if (avatar.permissions.get(Permissions.VANILLA_MODEL_EDIT) == 1)
-                    part.preTransform(model);
-            }
+        // Copy rotations from fake cloak
+        if (localAvatar.luaRuntime != null) {
+            VanillaPart part = localAvatar.luaRuntime.vanilla_model.CAPE;
+            part.save(model);
+            if (localAvatar.permissions.get(Permissions.VANILLA_MODEL_EDIT) == 1)
+                part.preTransform(model);
+        }
 
-            avatar.capeRender(entity, multiBufferSource, poseStack, renderState.lightCoords, tickDelta, fakeCloak);
-            return null;
+        localAvatar.capeRender(entity, poseStack, submitNodeCollector, playerRenderState.lightCoords, tickDelta, fakeCloak);
 
-        });
         submitCallBackExtension.figura$addPostRenderingCallback(() -> {
-            if (avatar == null)
-                return;
-
-            if (avatar.luaRuntime != null)
-                avatar.luaRuntime.vanilla_model.CAPE.restore(model);
-
-            avatar = null;
+            if (localAvatar.luaRuntime != null)
+                localAvatar.luaRuntime.vanilla_model.CAPE.restore(model);
         });
+    }
+
+    @Inject(method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V", at = @At("RETURN"))
+    private void figura$flushUnsubmittedCallbacks(PoseStack pose, SubmitNodeCollector submitNodeCollector, int i, AvatarRenderState playerRenderState, float f, float g, CallbackInfo ci) {
+        FiguraSubmitCallBackExtension ext = (FiguraSubmitCallBackExtension) (Object) model;
+        ext.figura$getPreRenderingCallbacks().clear();
+
+        java.util.List<Runnable> post = ext.figura$getPostRenderingCallbacks();
+
+        if (!post.isEmpty()) {
+            for (Runnable callback : post)
+                callback.run();
+
+            post.clear();
+        }
     }
 }

@@ -2,7 +2,7 @@ package org.figuramc.figura.gui;
 
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.figuramc.figura.avatar.Avatar;
@@ -16,15 +16,15 @@ public class PaperDoll {
 
     private static Long lastActivityTime = 0L;
 
-    public static void render(GuiGraphics gui, boolean force) {
+    public static void render(GuiGraphicsExtractor gui, boolean force) {
         Minecraft minecraft = Minecraft.getInstance();
         LivingEntity entity = minecraft.getCameraEntity() instanceof LivingEntity e ? e : null;
         Avatar avatar;
 
         if ((!Configs.HAS_PAPERDOLL.value && !force) ||
                 entity == null ||
-                !Minecraft.renderNames() ||
-                minecraft.debugEntries.isOverlayVisible() ||
+                Minecraft.getInstance().gui.hud.isHidden() ||
+                minecraft.getDebugOverlay().showDebugScreen() ||
                 (Configs.FIRST_PERSON_PAPERDOLL.value && !minecraft.options.getCameraType().isFirstPerson() && !force) ||
                 entity.isSleeping())
             return;
@@ -58,13 +58,21 @@ public class PaperDoll {
         float y = scale * 45f;
         x += (Configs.PAPERDOLL_X.tempValue / 100f) * screenWidth / guiScale;
         y += (Configs.PAPERDOLL_Y.tempValue / 100f) * screenHeight / guiScale;
-        float x2 = x *2;
-        float y2 = y *2;
+        int width = gui.guiWidth();
+        int height = gui.guiHeight();
+        float drawScale = scale * 30f;
+
+        float modelScale = drawScale / entity.getScale();
+        Vector3f offset = new Vector3f(
+                (x - width / 2f) / modelScale,
+                (y - height / 2f) / modelScale,
+                0f);
+
         UIHelper.drawEntity(
                 x, y,
-                scale * 30f,
+                drawScale,
                 Configs.PAPERDOLL_PITCH.tempValue, Configs.PAPERDOLL_YAW.tempValue,
-                entity, gui, new Vector3f(), EntityRenderMode.PAPERDOLL,0, 0, (int) x2, (int) y2
+                entity, gui, offset, EntityRenderMode.PAPERDOLL, 0, 0, width, height
         );
     }
 }

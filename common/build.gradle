@@ -29,6 +29,10 @@ dependencies {
     // These are compile-time APIs only; the common module is not a loader runtime.
     compileOnly "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     compileOnly "maven.modrinth:iris:$iris"
+    compileOnly "maven.modrinth:immediatelyfast:$immediately_fast"
+    compileOnly ("com.geckolib:geckolib-fabric-$geckolib_version") {
+        exclude group: "net.fabricmc"
+    }
 
     testCompileOnly fileTree(dir: "$rootProject.projectDir/libs", include: '*.jar')
 

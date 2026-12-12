@@ -1,7 +1,8 @@
 package org.figuramc.figura.ducks;
 
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.ItemTransform;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
+import net.minecraft.client.resources.model.geometry.ItemQuads;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -14,5 +15,5 @@ public interface FiguraItemStackRenderStateExtension {
     boolean figura$isLeftHanded();
     ItemDisplayContext figura$getDisplayContext();
     ItemTransform figura$getItemTransform();
-    List<BakedQuad> figura$getQuads();
+    ItemQuads figura$getQuads();
 }

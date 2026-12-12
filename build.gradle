@@ -23,6 +23,7 @@ rootProject.mod_projects.split(",").each { project(":$it") {
             url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
             content {
                 includeGroupByRegex("software\\.bernie.*")
+                includeGroupAndSubgroups("com.geckolib")
                 includeGroup("com.eliotlash.mclib")
             }
         }

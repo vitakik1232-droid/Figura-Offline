@@ -1,6 +1,7 @@
 package org.figuramc.figura.utils;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -9,18 +10,15 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.entity.layers.WingsLayer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.ItemQuads;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -37,11 +35,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.BitSet;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 
 public class RenderUtils {
+
+    public static boolean firstPersonItemPass = false;
+    public static boolean firstPersonItemEventActive = false;
 
     public static boolean vanillaModel(Avatar avatar) {
         return avatar != null && avatar.permissions.get(Permissions.VANILLA_MODEL_EDIT) >= 1;
@@ -155,32 +155,33 @@ public class RenderUtils {
     }
 
     static final ItemStackRenderState itemStackRenderState = new ItemStackRenderState();
-    public static void renderStatic(LivingEntity entity, ItemStack item, ItemDisplayContext displayMode, PoseStack poseStack, int newLight, int newOverlay) {
+    public static void renderStatic(LivingEntity entity, ItemStack item, ItemDisplayContext displayMode, PoseStack poseStack, SubmitNodeCollector collector, int newLight, int newOverlay) {
         Minecraft client = Minecraft.getInstance();
-        FeatureRenderDispatcher featureRenderDispatcher = client.gameRenderer.getFeatureRenderDispatcher();
-        SubmitNodeStorage submitNodeStorage = featureRenderDispatcher.getSubmitNodeStorage();
+
         if (entity != null)
             client.getItemModelResolver().updateForLiving(itemStackRenderState, item, displayMode, entity);
         else
             client.getItemModelResolver().updateForTopItem(itemStackRenderState, item, displayMode, client.level, null, 0);
-        itemStackRenderState.submit(poseStack, submitNodeStorage, newLight, newOverlay, 0);
+
+        itemStackRenderState.submit(poseStack, collector, newLight, newOverlay, 0);
     }
 
 
 
     static PoseStack dummyPoseStack = new PoseStack();
-    public static void createDummySubmission(BitSet selection, SubmitNodeCollector submitNodeStorage, BiFunction<MultiBufferSource, PoseStack, Boolean> preRender, Runnable postRender) {
+    public static void createDummySubmission(BitSet selection, SubmitNodeCollector submitNodeStorage, BiFunction<VertexConsumer, PoseStack, Boolean> preRender, Runnable postRender) {
         // otherwise something is very wrong and this will cause out of bounds exceptions and other bad things
         assert (selection.size() >= 3);
 
-
-        AvatarRenderer<AbstractClientPlayer> avatarRenderer = Minecraft.getInstance().getEntityRenderDispatcher().getPlayerRenderer(Minecraft.getInstance().player);
+        @SuppressWarnings("unchecked")
+        AvatarRenderer<AbstractClientPlayer> avatarRenderer = (AvatarRenderer<AbstractClientPlayer>)
+                Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(Minecraft.getInstance().player);
 
         if (selection.get(1)) {
             PlayerModel playerModel = avatarRenderer.getModel();
             ((FiguraSubmitCallBackExtension) playerModel).figura$addPreRenderingCallback(preRender);
             ((FiguraSubmitCallBackExtension) playerModel).figura$addPostRenderingCallback(postRender);
-            submitNodeStorage.submitModel(playerModel, null, dummyPoseStack, RenderTypes.LINES, 0, 0, 0, null);
+            submitNodeStorage.submitModel(playerModel, null, dummyPoseStack, RenderTypes.LINES, 0, 0, 0);
         }
 
         if (selection.get(2)) {
@@ -191,12 +192,17 @@ public class RenderUtils {
         }
 
         if (selection.get(3)) {
-            // TODO ITEM SUBMISSION
-            //  submitNodeStorage.submitItem(dummyStack, ItemDisplayContext.FIXED, 0, 0, 0, dummyArr, List.of(), RenderType.LINES, ItemStackRenderState.FoilType.NONE);
+            ItemDisplayContext dummyContext = ItemDisplayContext.FIXED;
+            ((FiguraSubmitCallBackExtension) (Object) dummyContext).figura$addPreRenderingCallback(preRender);
+            ((FiguraSubmitCallBackExtension) (Object) dummyContext).figura$addPostRenderingCallback(postRender);
+
+            submitNodeStorage.submitItem(
+                    dummyPoseStack, dummyContext,
+                    0, 0, 0,
+                    new int[0], ItemQuads.EMPTY,
+                    ItemStackRenderState.FoilType.NONE
+            );
         }
-
-
-
     }
 
     public static <M extends Model<?>> Map<ModelPart, PartPose> captureModelState(M model) {

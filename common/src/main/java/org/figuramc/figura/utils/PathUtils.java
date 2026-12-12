@@ -7,7 +7,7 @@ import org.luaj.vm2.LuaValue;
 
 public class PathUtils {
 
-    public static Path getPath(String path) {
+    public static Path getPath (String path) {
         if (path.isEmpty()) return PermissivePath.ROOT;
         if (!path.startsWith(".")) path = "/" + path;
         return new PermissivePath(path
@@ -16,7 +16,7 @@ public class PathUtils {
             .replaceAll("//", "/"));
     }
 
-    public static Path getPath(LuaValue path) {
+    public static Path getPath (LuaValue path) {
         String str = path.isnil() ? "/" : path.checkjstring();
         return getPath(str);
     }

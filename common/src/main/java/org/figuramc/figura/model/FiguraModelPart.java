@@ -1,6 +1,7 @@
 package org.figuramc.figura.model;
 
-import net.minecraft.client.renderer.LightTexture;
+import com.google.common.collect.ImmutableSet;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.lua.LuaNotNil;
@@ -22,8 +23,10 @@ import org.figuramc.figura.model.rendering.texture.FiguraTextureSet;
 import org.figuramc.figura.model.rendertasks.*;
 import org.figuramc.figura.utils.LuaUtils;
 import org.figuramc.figura.utils.ui.UIHelper;
+import org.jetbrains.annotations.Nullable;
 import org.luaj.vm2.*;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -1173,7 +1176,7 @@ public class FiguraModelPart implements Comparable<FiguraModelPart> {
         }
 
         FiguraVec2 lightVec = LuaUtils.parseVec2("setLight", light, skyLight);
-        this.customization.light = LightTexture.pack((int) lightVec.x, (int) lightVec.y);
+        this.customization.light = LightCoordsUtil.pack((int) lightVec.x, (int) lightVec.y);
         return this;
     }
 
@@ -1186,7 +1189,7 @@ public class FiguraModelPart implements Comparable<FiguraModelPart> {
     @LuaMethodDoc("model_part.get_light")
     public FiguraVec2 getLight() {
         Integer light = this.customization.light;
-        return light == null ? null : FiguraVec2.of(LightTexture.block(light), LightTexture.sky(light));
+        return light == null ? null : FiguraVec2.of(LightCoordsUtil.block(light), LightCoordsUtil.sky(light));
     }
 
     @LuaWhitelist
@@ -1516,7 +1519,7 @@ public class FiguraModelPart implements Comparable<FiguraModelPart> {
             value = "model_part.copy"
     )
     public FiguraModelPart copy(String name) {
-        if (name == null) name = this.name;
+		if (name == null) name = this.name;
         PartCustomization customization = new PartCustomization();
         this.customization.copyTo(customization);
         FiguraModelPart result = new FiguraModelPart(owner, name, customization, copyVertices(), new ArrayList<>(children), formatVersion);

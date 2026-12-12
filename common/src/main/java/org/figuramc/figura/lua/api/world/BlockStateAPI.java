@@ -1,10 +1,8 @@
 package org.figuramc.figura.lua.api.world;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.BlockModelPart;
-import net.minecraft.client.renderer.block.model.BlockStateModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
@@ -13,7 +11,6 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -39,6 +36,7 @@ import org.figuramc.figura.lua.docs.LuaMethodOverload;
 import org.figuramc.figura.lua.docs.LuaTypeDoc;
 import org.figuramc.figura.math.vector.FiguraVec3;
 import org.figuramc.figura.mixin.BlockBehaviourAccessor;
+import org.figuramc.figura.compat.BlockStateCompat;
 import org.figuramc.figura.utils.ColorUtils;
 import org.figuramc.figura.utils.LuaUtils;
 import org.luaj.vm2.LuaTable;
@@ -67,8 +65,7 @@ public class BlockStateAPI {
         this.pos = pos;
         this.id = BuiltInRegistries.BLOCK.getKey(blockstate.getBlock()).toString();
 
-        CompoundTag tag = NbtUtils.writeBlockState(blockstate);
-        this.properties = new ReadOnlyLuaTable(tag.contains("Properties") ? NbtToLua.convert(tag.get("Properties")) : new LuaTable());
+        this.properties = new ReadOnlyLuaTable(NbtToLua.convert(BlockStateCompat.properties(blockstate)));
     }
 
     protected BlockPos getBlockPos() {
@@ -135,7 +132,7 @@ public class BlockStateAPI {
     @LuaWhitelist
     @LuaMethodDoc("blockstate.get_opacity")
     public int getOpacity() {
-        return blockState.getLightBlock();
+        return blockState.getLightDampening();
     }
 
     @LuaWhitelist
@@ -159,7 +156,7 @@ public class BlockStateAPI {
     @LuaWhitelist
     @LuaMethodDoc("blockstate.has_emissive_lighting")
     public boolean hasEmissiveLighting() {
-        return blockState.emissiveRendering(WorldAPI.getCurrentWorld(), getBlockPos());
+        return blockState.emissiveRendering();
     }
 
     @LuaWhitelist
@@ -284,7 +281,7 @@ public class BlockStateAPI {
     @LuaMethodDoc("blockstate.get_fluid_tags")
     public List<String> getFluidTags() {
         List<String> list = new ArrayList<>();
-        for (TagKey<Fluid> fluidTagKey : blockState.getFluidState().getTags().toList())
+        for (TagKey<Fluid> fluidTagKey : blockState.getFluidState().typeHolder().tags().toList())
             list.add(fluidTagKey.location().toString());
         return list;
     }
@@ -325,9 +322,8 @@ public class BlockStateAPI {
         RenderShape renderShape = blockState.getRenderShape();
 
         if (renderShape == RenderShape.MODEL) {
-            BlockRenderDispatcher blockRenderer = Minecraft.getInstance().getBlockRenderer();
-
-            BlockStateModel bakedModel = blockRenderer.getBlockModel(blockState);
+            var blockStateModelSet = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
+            BlockStateModel bakedModel = blockStateModelSet.get(blockState);
             RandomSource randomSource = RandomSource.create();
             long seed = 42L;
 
@@ -335,7 +331,7 @@ public class BlockStateAPI {
                 map.put(direction.name(), getTexturesForFace(blockState, direction, randomSource, bakedModel, seed));
             map.put("NONE", getTexturesForFace(blockState, null, randomSource, bakedModel, seed));
 
-            TextureAtlasSprite particle = blockRenderer.getBlockModelShaper().getParticleIcon(blockState);
+            TextureAtlasSprite particle = blockStateModelSet.getParticleMaterial(blockState).sprite();
             map.put("PARTICLE", Set.of(getTextureName(particle)));
         }
         return map;
@@ -349,12 +345,13 @@ public class BlockStateAPI {
 
     private static Set<String> getTexturesForFace(BlockState blockState, Direction direction, RandomSource randomSource, BlockStateModel bakedModel, long seed) {
         randomSource.setSeed(seed);
-        List<BlockModelPart> blockModelParts = bakedModel.collectParts(randomSource);
+        var blockModelParts = new ArrayList<BlockStateModelPart>();
+        bakedModel.collectParts(randomSource, blockModelParts);
         Set<String> textures = new HashSet<>();
 
-        for (BlockModelPart part : blockModelParts) {
-            for (BakedQuad quad : part.getQuads(direction)) {
-                textures.add(getTextureName(quad.sprite()));
+        for (var part : blockModelParts) {
+            for (var quad : part.getQuads(direction)) {
+                textures.add(getTextureName(quad.materialInfo().sprite()));
             }
         }
 

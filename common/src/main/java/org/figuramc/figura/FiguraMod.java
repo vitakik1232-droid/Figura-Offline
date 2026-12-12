@@ -22,7 +22,7 @@ import org.figuramc.figura.font.Emojis;
 import org.figuramc.figura.lua.FiguraLuaPrinter;
 import org.figuramc.figura.lua.docs.FiguraDocsManager;
 import org.figuramc.figura.mixin.gui.DebugScreenEntriesAccessor;
-import org.figuramc.figura.mixin.MinecraftAccesor;
+import org.figuramc.figura.mixin.MinecraftAccessor;
 import org.figuramc.figura.gui.widgets.DebugEntryFigura;
 import org.figuramc.figura.permissions.PermissionManager;
 import org.figuramc.figura.resources.FiguraRuntimeResources;
@@ -50,8 +50,8 @@ public class FiguraMod {
     public static Component splashText;
     public static boolean parseMessages = true;
     public static boolean processingKeybind;
-    public static KeyMapping.Category FIGURA_KEY_CATEGORY = new KeyMapping.Category(new FiguraIdentifier("keys"));
-    public static Identifier FIGURA_DEBUG_KEY = new Identifier(MOD_ID, "figura_debug_info");
+    public static KeyMapping.Category FIGURA_KEY_CATEGORY = new KeyMapping.Category(FiguraIdentifier.of("keys"));
+    public static Identifier FIGURA_DEBUG_KEY = FiguraIdentifier.of("figura_debug_info");
 
     /* For some reason, the mod menu entrypoint (or something) is able to call this before the Config
     class can initialize, meaning Configs.DEBUG_MODE can be null when this is called.... Weird */
@@ -150,7 +150,7 @@ public class FiguraMod {
     public static void sendChatMessage(Component message) {
         if (Minecraft.getInstance().gui != null) {
             parseMessages = false;
-            Minecraft.getInstance().gui.getChat().addMessage(TextUtils.replaceTabs(message));
+            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(TextUtils.replaceTabs(message));
             parseMessages = true;
         } else {
             LOGGER.info(message.getString());
@@ -166,28 +166,28 @@ public class FiguraMod {
     // -- profiler -- //
 
     public static void pushProfiler(String name) {
-        ((MinecraftAccesor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().push(name);
+        ((MinecraftAccessor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().push(name);
     }
 
     public static void pushProfiler(Avatar avatar) {
-        ((MinecraftAccesor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().push(avatar.entityName.isBlank() ? avatar.owner.toString() : avatar.entityName);
+        ((MinecraftAccessor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().push(avatar.entityName.isBlank() ? avatar.owner.toString() : avatar.entityName);
     }
 
     public static void popPushProfiler(String name) {
-        ((MinecraftAccesor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().popPush(name);
+        ((MinecraftAccessor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().popPush(name);
     }
 
     public static void popProfiler() {
-        ((MinecraftAccesor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().pop();
+        ((MinecraftAccessor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().pop();
     }
 
     public static <T> T popReturnProfiler(T var) {
-        ((MinecraftAccesor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().pop();
+        ((MinecraftAccessor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler().pop();
         return var;
     }
 
     public static void popProfiler(int times) {
-        var profiler = ((MinecraftAccesor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler();
+        var profiler = ((MinecraftAccessor)Minecraft.getInstance()).figura$invokeGetMetricsRecorder().getProfiler();
         for (int i = 0; i < times; i++)
             profiler.pop();
     }
@@ -196,10 +196,10 @@ public class FiguraMod {
         Wiki("https://wiki.figuramc.org/", ColorUtils.Colors.AWESOME_BLUE.style),
         Kofi("https://ko-fi.com/skyrina", ColorUtils.Colors.KOFI.style),
         OpenCollective("https://opencollective.com/figura", ColorUtils.Colors.KOFI.style),
-        Discord("https://discord.figuramc.org/", ColorUtils.Colors.DISCORD.style),
-        Github("https://github.com/FiguraMC/Figura", ColorUtils.Colors.GITHUB.style),
-        Modrinth("https://modrinth.com/mod/figura", ColorUtils.Colors.MODRINTH.style),
-        Curseforge("https://www.curseforge.com/minecraft/mc-mods/figura", ColorUtils.Colors.CURSEFORGE.style),
+        Discord("https://discord.gg/weX4e9NC3T", ColorUtils.Colors.DISCORD.style),
+        Github("https://github.com/Stranik2504/NoFigura", ColorUtils.Colors.GITHUB.style),
+        Modrinth("https://modrinth.com/mod/nofigura", ColorUtils.Colors.MODRINTH.style),
+        Curseforge("https://www.curseforge.com/minecraft/mc-mods/nofigura", ColorUtils.Colors.CURSEFORGE.style),
         LuaManual("https://www.lua.org/manual/5.2/manual.html", ColorUtils.Colors.LUA_LOG.style);
 
         public final String url;

@@ -3,10 +3,7 @@ package org.figuramc.figura.utils;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.Font;
@@ -14,12 +11,12 @@ import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.*;
-import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.chat.contents.ObjectContents;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.chat.contents.objects.PlayerSprite;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.StringDecomposer;
-import org.figuramc.figura.gui.FiguraFunctionClickEvent;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -95,7 +92,7 @@ public class TextUtils {
         try {
             // check if its valid json text
             JsonElement object = JsonParser.parseString(text);
-
+            
             // this is to account for click and hover events being reworked in 1.21.5, they say every mod devolves into
             // some form of via version eventually, the rumors were true...
             if (object.isJsonObject()) {
@@ -113,7 +110,7 @@ public class TextUtils {
                     obj.add("hover_event", replacement);
                 }
             }
-
+            
             // attempt to parse json
             finalText = ComponentSerialization.CODEC.decode(OPS, object).getOrThrow().getFirst();
 
@@ -478,6 +475,33 @@ public class TextUtils {
             return Optional.empty();
         }, Style.EMPTY);
         return builder[0];
+    }
+
+    public static Component stripPlayerSprites(Component component) {
+        if (component.getContents() instanceof ObjectContents(var info, var fallback) &&
+                info instanceof PlayerSprite
+        )
+            return Component.empty();
+
+        MutableComponent copy;
+
+        if (component.getContents() instanceof TranslatableContents translatable) {
+            Object[] args = translatable.getArgs().clone();
+
+            for (int i = 0; i < args.length; i++) {
+                if (args[i] instanceof Component argument)
+                    args[i] = stripPlayerSprites(argument);
+            }
+
+            copy = Component.translatableWithFallback(translatable.getKey(), translatable.getFallback(), args);
+        } else {
+            copy = component.plainCopy();
+        }
+
+        copy.setStyle(component.getStyle());
+        for (Component sibling : component.getSiblings())
+            copy.append(stripPlayerSprites(sibling));
+        return copy;
     }
 
     public static Component trim(FormattedText text) {

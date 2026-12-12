@@ -144,28 +144,32 @@ public class LivingEntityAPI<T extends LivingEntity> extends EntityAPI<T> {
     @LuaMethodDoc("living_entity.get_swing_time")
     public int getSwingTime() {
       checkEntity();
-      return entity.swingTime;
+        LivingEntity.SwingDescription swing = entity.getCurrentSwing();
+        if (swing == null) return 0;
+        return Math.round(entity.getSwingAnimation(1f) * swing.durationTicks());
     }
 
     @LuaWhitelist
     @LuaMethodDoc("living_entity.is_swinging_arm")
     public boolean isSwingingArm() {
       checkEntity();
-      return entity.swinging;
+      return entity.isSwinging();
     }
 
     @LuaWhitelist
     @LuaMethodDoc("living_entity.get_swing_arm")
     public String getSwingArm() {
       checkEntity();
-      return entity.swinging ? entity.swingingArm.name() : null;
+        LivingEntity.SwingDescription swing = entity.getCurrentSwing();
+        return swing != null ? swing.hand().name() : null;
     }
 
     @LuaWhitelist
     @LuaMethodDoc("living_entity.get_swing_duration")
     public int getSwingDuration() {
-      checkEntity();
-      return ((LivingEntityAccessor) entity).getSwingDuration();
+        checkEntity();
+        LivingEntity.SwingDescription swing = entity.getCurrentSwing();
+        return swing != null ? ((LivingEntityAccessor) entity).getSwingDuration(swing.animation()) : 0;
     }
 
     @LuaWhitelist
@@ -188,13 +192,13 @@ public class LivingEntityAPI<T extends LivingEntity> extends EntityAPI<T> {
         checkEntity();
 
         EntityType<?> mobType = entity.getType(); // why it is not an enum
-        if (mobType.is(EntityTypeTags.ARTHROPOD))
+        if (mobType.builtInRegistryHolder().is(EntityTypeTags.ARTHROPOD))
             return "ARTHROPOD";
-        if (mobType.is(EntityTypeTags.UNDEAD))
+        if (mobType.builtInRegistryHolder().is(EntityTypeTags.UNDEAD))
             return "UNDEAD";
-        if (mobType.is(EntityTypeTags.AQUATIC))
+        if (mobType.builtInRegistryHolder().is(EntityTypeTags.AQUATIC))
             return "WATER";
-        if (mobType.is(EntityTypeTags.ILLAGER))
+        if (mobType.builtInRegistryHolder().is(EntityTypeTags.ILLAGER))
             return "ILLAGER";
 
         return "UNDEFINED";

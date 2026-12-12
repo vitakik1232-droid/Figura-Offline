@@ -5,13 +5,10 @@ import com.mojang.datafixers.util.Pair;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.arguments.blocks.BlockStateArgument;
-import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
@@ -21,7 +18,6 @@ import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.AABB;
-import org.apache.commons.lang3.ArrayUtils;
 import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.avatar.AvatarManager;
 import org.figuramc.figura.lua.LuaNotNil;
@@ -165,7 +161,7 @@ public class WorldAPI {
             return list;
 
         BlockPos.betweenClosedStream(min, max).forEach(blockPos -> {
-            BlockPos pos = new BlockPos(blockPos);
+            BlockPos pos = blockPos.immutable();
             list.add(new BlockStateAPI(world.getBlockState(pos), pos));
         });
         return list;
@@ -288,7 +284,7 @@ public class WorldAPI {
         value = "world.get_time_of_day"
     )
     public static double getTimeOfDay(double delta) {
-        return getCurrentWorld().getDayTime() + delta;
+        return getCurrentWorld().getDefaultClockTime() + delta;
     }
 
     @LuaWhitelist
@@ -303,7 +299,7 @@ public class WorldAPI {
             value = "world.get_day_time"
     )
     public static double getDayTime(double delta) {
-        return (getCurrentWorld().getDayTime() + delta) % 24000;
+        return (getCurrentWorld().getDefaultClockTime() + delta) % 24000;
     }
 
     @LuaWhitelist
@@ -318,7 +314,7 @@ public class WorldAPI {
             value = "world.get_day"
     )
     public static double getDay(double delta) {
-        return Math.floor((getCurrentWorld().getDayTime() + delta) / 24000);
+        return Math.floor((getCurrentWorld().getDefaultClockTime() + delta) / 24000);
     }
 
     @LuaWhitelist
