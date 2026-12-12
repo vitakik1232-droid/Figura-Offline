@@ -9,6 +9,15 @@ architectury {
 
 loom {
     accessWidenerPath = project(":common").loom.accessWidenerPath
+
+    // Treat platform and common sources as one NeoForge mod in the dev launch.
+    // Without this grouping the runClient module loader sees common's backend2
+    // package both in the generated common jar and in the platform mod.
+    mods {
+        main {
+            sourceSet project(":common").sourceSets.main
+        }
+    }
 }
 
 configurations {
