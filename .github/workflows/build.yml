@@ -1,4 +1,4 @@
-name: Build Figura-Offline 26.3 (Fabric + NeoForge)
+name: Build Figura-Offline 26.3 (Fabric + NeoForge + Spigot)
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build all selected targets
-        run: ./gradlew --no-daemon clean :server-common:build :common:build :fabric:build :neoforge:build
+        run: ./gradlew --no-daemon clean :server-common:build :common:build :fabric:build :neoforge:build :spigot:build
 
       - name: Upload Fabric JAR
         if: always() && hashFiles('fabric/build/libs/*fabric-mc.jar') != ''
@@ -46,6 +46,13 @@ jobs:
         with:
           name: Figura-Offline-26.3-NeoForge
           path: neoforge/build/libs/*neoforge-mc.jar
+
+      - name: Upload Spigot plugin JAR
+        if: always() && hashFiles('spigot/build/libs/*-spigot.jar') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Figura-Offline-26.3-Spigot-Plugin
+          path: spigot/build/libs/*-spigot.jar
 
       - name: Upload source snapshot
         if: always()
