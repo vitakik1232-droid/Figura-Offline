@@ -15,6 +15,9 @@ rootProject.mod_projects.split(",").each { project(":$it") {
     }
 
     repositories {
+        // Put Maven Central mirrors ahead of Loom's default Maven Central repository.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        maven { url 'https://repo1.maven.org/maven2/' }
         maven { url 'https://maven.terraformersmc.com/releases/' }
         maven { url 'https://api.modrinth.com/maven' }
         maven { url 'https://maven.neoforged.net/releases/' }
