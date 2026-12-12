@@ -9,7 +9,8 @@
     "HumanoidArmorLayerMixinFabric",
     "LevelRendererMixinFabric",
     "GuiOverlayMixin",
-    "HudMixin"
+    "HudMixin",
+    "GuiRendererMixinFabric"
   ],
   "mixins": [],
   "injectors": {
