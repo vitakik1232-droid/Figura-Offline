@@ -23,6 +23,7 @@ import org.figuramc.figura.gui.FiguraHudRenderer;
 import org.figuramc.figura.gui.FiguraPortraitRenderer;
 import org.figuramc.figura.lua.api.ClientAPI;
 import org.figuramc.figura.utils.RenderUtils;
+import org.figuramc.figura.utils.PlatformUtils;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
@@ -76,6 +77,12 @@ public abstract class GameRendererMixin implements GameRendererAccessor {
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/render/GuiRenderer;<init>(Lnet/minecraft/client/renderer/state/gui/GuiRenderState;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;Ljava/util/List;)V"))
     private List<PictureInPictureRenderer<?>> addPortraitRenderer(List<PictureInPictureRenderer<?>> list) {
+        // NeoForge 26.3 replaces vanilla renderer instances with typed
+        // PictureInPictureRendererRegistration factories. Its factories are
+        // registered through RegisterPictureInPictureRenderersEvent instead.
+        if (PlatformUtils.getModLoader() == PlatformUtils.ModLoader.FORGE)
+            return list;
+
         List<PictureInPictureRenderer<?>> newList = new ArrayList<>(list);
         newList.add(new FiguraPortraitRenderer());
         newList.add(new FiguraHudRenderer());
