@@ -35,7 +35,10 @@ dependencies {
 
     neoForge "net.neoforged:neoforge:${rootProject.neoforge_version}"
 
-    common(project(path: ":common")) { transitive false }
+    // Depend on common source-set outputs for development instead of also
+    // putting common's dev jar on the NeoForge module path. The source set is
+    // already merged into the main dev mod above.
+    common(project(path: ":common", configuration: "namedElements")) { transitive false }
     shadowCommon(project(path: ":common", configuration: "transformProductionNeoForge")) { transitive false }
     implementation(project(path: ":server-common")) { transitive false }
     shadowCommon(project(path: ":server-common")) { transitive false }
