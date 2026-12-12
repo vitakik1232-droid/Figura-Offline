@@ -77,7 +77,7 @@ public class Button extends net.minecraft.client.gui.components.Button implement
 
     @Override
     public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
-        return this.(isHovered() || isFocused()) && this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()) && super.mouseClicked(mouseButtonEvent, bl);
+        return (this.isHovered() || this.isFocused()) && this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()) && super.mouseClicked(mouseButtonEvent, bl);
     }
 
     @Override
@@ -118,7 +118,7 @@ public class Button extends net.minecraft.client.gui.components.Button implement
     protected int getU() {
         if (!this.isActive())
             return 0;
-        else if (this.(isHovered() || isFocused()))
+        else if ((this.isHovered() || this.isFocused()))
             return 2;
         else
             return 1;

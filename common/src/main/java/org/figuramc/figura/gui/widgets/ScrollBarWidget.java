@@ -47,7 +47,7 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
-        if (!this.isActive() || !this.(isHovered() || isFocused()) || !this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()))
+        if (!this.isActive() || !(this.isHovered() || this.isFocused()) || !this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()))
             return false;
 
         if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT) {
