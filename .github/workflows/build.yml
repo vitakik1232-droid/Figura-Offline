@@ -39,7 +39,7 @@ jobs:
           import subprocess, time, sys
           task = ":fabric:runClient"
           log = open("fabric-runClient.log", "w")
-          process = subprocess.Popen(["xvfb-run", "-a", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
+          process = subprocess.Popen(["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
           deadline = time.time() + 240
           ready = False
           while time.time() < deadline:
@@ -71,9 +71,13 @@ jobs:
         run: |
           python3 - <<'PY'
           import subprocess, time, sys
+          from pathlib import Path
+          config = Path("neoforge/run/config/fml.toml")
+          config.parent.mkdir(parents=True, exist_ok=True)
+          config.write_text("earlyWindowControl = false\n")
           task = ":neoforge:runClient"
           log = open("neoforge-runClient.log", "w")
-          process = subprocess.Popen(["xvfb-run", "-a", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
+          process = subprocess.Popen(["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
           deadline = time.time() + 240
           ready = False
           while time.time() < deadline:
