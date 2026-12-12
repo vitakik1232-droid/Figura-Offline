@@ -112,9 +112,9 @@ public abstract class SoundEngineMixin implements SoundEngineAccessor {
             avatar.reloadCustomSounds();
     }
 
-    // Hook after the sound instance has resolved its selected sound. This
-    // stable API invocation replaces the version-sensitive listeners-list check.
-    @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;getSound()Lnet/minecraft/client/resources/sounds/Sound;"), method = "play", cancellable = true)
+    // Run before vanilla playback. An invocation-site target is not stable
+    // across the Fabric and NeoForge 26.3 patched SoundEngine bytecode.
+    @Inject(at = @At("HEAD"), method = "play", cancellable = true)
     public void play(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
         // "Can hear sound" check based on the resolved sound.
         net.minecraft.client.resources.sounds.Sound resolvedSound = sound.getSound();
