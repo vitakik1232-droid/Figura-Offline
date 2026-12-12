@@ -1,15 +1,15 @@
-name: Build Figura-Offline 26.3 (Fabric + NeoForge)
+name: Build Figura-Offline 26.4 (Fabric + NeoForge)
 
 on:
   push:
     branches:
-      - work/offline-fsb-26.3-fabric-neoforge
+      - work/offline-fsb-26.4-fabric-neoforge
   pull_request:
     branches:
-      - work/offline-fsb-26.3-fabric-neoforge
+      - work/offline-fsb-26.4-fabric-neoforge
 
 concurrency:
-  group: figura-offline-26.3-${{ github.ref }}
+  group: figura-offline-26.4-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -37,23 +37,23 @@ jobs:
         if: always() && hashFiles('fabric/build/libs/*fabric-mc.jar') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Figura-Offline-26.3-Fabric
+          name: Figura-Offline-26.4-Fabric
           path: fabric/build/libs/*fabric-mc.jar
 
       - name: Upload NeoForge JAR
         if: always() && hashFiles('neoforge/build/libs/*neoforge-mc.jar') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Figura-Offline-26.3-NeoForge
+          name: Figura-Offline-26.4-NeoForge
           path: neoforge/build/libs/*neoforge-mc.jar
 
       - name: Upload source snapshot
         if: always()
-        run: git archive --format=zip --output=Figura-Offline-26.3-source.zip HEAD
+        run: git archive --format=zip --output=Figura-Offline-26.4-source.zip HEAD
 
       - name: Publish source artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Figura-Offline-26.3-Source
-          path: Figura-Offline-26.3-source.zip
+          name: Figura-Offline-26.4-Source
+          path: Figura-Offline-26.4-source.zip
