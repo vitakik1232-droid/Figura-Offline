@@ -33,6 +33,11 @@ jobs:
       - name: Build all selected targets
         run: ./gradlew --no-daemon clean :server-common:build :common:build :fabric:build :neoforge:build :spigot:build
 
+      - name: Install headless graphics dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
+
       - name: Smoke-test Fabric client
         run: |
           python3 - <<'PY'
