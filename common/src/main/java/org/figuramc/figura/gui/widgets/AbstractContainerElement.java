@@ -187,7 +187,7 @@ public abstract class AbstractContainerElement extends AbstractContainerEventHan
     }
 
     @Override
-    public NarrationPriority narrationPriority(NarrationTrigger trigger) {
+    public NarrationPriority narrationPriority() {
         return NarrationPriority.NONE;
     }
 }

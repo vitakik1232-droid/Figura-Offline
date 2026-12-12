@@ -123,7 +123,7 @@ public class TextField extends AbstractContainerElement {
     }
 
     @Override
-    public NarrationPriority narrationPriority(NarrationTrigger trigger) {
+    public NarrationPriority narrationPriority() {
         return NarrationPriority.NONE;
     }
 
