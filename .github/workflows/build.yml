@@ -31,7 +31,25 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build all selected targets
-        run: ./gradlew --no-daemon clean :server-common:build :common:build :fabric:build :neoforge:build :spigot:build
+        run: |
+          for attempt in 1 2 3; do
+            echo "Build attempt ${attempt}/3"
+            set +e
+            ./gradlew --no-daemon --max-workers=2 clean :server-common:build :common:build :fabric:build :neoforge:build :spigot:build 2>&1 | tee gradle-build.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "${status}" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eiq '429|Too Many Requests|HTTP 5[0-9][0-9]|timed out|Connection reset' gradle-build.log; then
+              exit "${status}"
+            fi
+            if [ "${attempt}" -eq 3 ]; then
+              echo "Dependency repositories remained unavailable after 3 attempts."
+              exit "${status}"
+            fi
+            sleep $((attempt * 20))
+          done
 
       - name: Install headless graphics dependencies
         run: |
