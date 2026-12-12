@@ -1,5 +1,5 @@
 plugins {
-    id "com.github.johnrengelman.shadow" version "8.1.1"
+    id "com.gradleup.shadow" version "9.6.1"
 }
 
 configurations {
@@ -16,7 +16,6 @@ repositories {
 
 dependencies {
     compileOnly "org.spigotmc:spigot-api:$minecraft_version-R0.1-SNAPSHOT"
-
     compileOnly "com.mojang:brigadier:${rootProject.brigadier}"
 
     common(project(path: ":server-common")) { transitive false }
@@ -24,8 +23,8 @@ dependencies {
 }
 
 jar {
-    from("LICENSE") {
-        rename { String.valueOf("$archives_base_name").toUpperCase() + "_${it}"}
+    from(rootProject.file("LICENSE.md")) {
+        rename { String.valueOf("$archives_base_name").toUpperCase() + "_${it}" }
     }
     archiveClassifier.set "spigot-unshaded"
 }
