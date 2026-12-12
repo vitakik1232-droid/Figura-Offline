@@ -2,7 +2,7 @@ package org.figuramc.figura.utils;
 
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 
 import java.util.Map;
@@ -48,7 +48,7 @@ public final class HudRenderPipelines {
 
     private static RenderPipeline create(RenderPipeline base, boolean disableDepth) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
-            .withLocation("figura/hud_" + (disableDepth ? "no_depth_" : "no_cull_") + base.getSortKey())
+            .withLocation("figura/hud_" + (disableDepth ? "no_depth_" : "no_cull_") + base.getLocation())
             .withPolygonMode(base.getPolygonMode())
             .withCull(false)
             .withPushConstantSize(base.pushConstantSize())

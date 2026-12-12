@@ -1,6 +1,6 @@
 package org.figuramc.figura.utils;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import org.figuramc.figura.compat.IrisCompat;
 
@@ -71,7 +71,7 @@ public final class WorldRenderPipelines {
 
     private static RenderPipeline create(RenderPipeline base, boolean unlit) {
         RenderPipeline.Builder builder = RenderPipeline.builder()
-                .withLocation((unlit ? "figura/fullbright_" : "figura/flat_lighting_") + base.getSortKey())
+                .withLocation((unlit ? "figura/fullbright_" : "figura/flat_lighting_") + base.getLocation())
                 .withPolygonMode(base.getPolygonMode())
                 .withCull(base.isCull())
                 .withPushConstantSize(base.pushConstantSize())
