@@ -1,39 +1,37 @@
 modLoader = "javafml"
 loaderVersion = "[1,)"
-issueTrackerURL = "https://github.com/FiguraMC/Figura/issues"
+issueTrackerURL = "https://github.com/vitakik1232-droid/Figura-Offline/issues"
 license = "Polyform-Noncommercial-1.0.0"
-displayURL = "https://github.com/FiguraMC/Figura"
+displayURL = "https://github.com/vitakik1232-droid/Figura-Offline"
 
 [[mods]]
 modId = "figura"
 version = "${version}"
 displayName = "Figura"
-logoFile="icon.png"
-authors = "skyrina, lumelia, UnlikePaladin, omoflop"
+logoFile = "icon.png"
+authors = "skyrina, lumelia, UnlikePaladin, omoflop, Vit_aki"
 credits = "TooManyLimits, Lexize, KitCat962, Manuel-3, superpowers04, auriafoxgirl, applejuiceyy"
 description = '''
-Extensive customization of the Player model
+Extensive customization of the Player model (offline FSB build)
 '''
 
 [modproperties.figura]
-assets_version="${assets_version}"
+assets_version = "${assets_version}"
 
 [[dependencies.figura]]
 modId = "neoforge"
 mandatory = true
-versionRange = "[21.3,)"
+versionRange = "[26.3,26.4)"
 ordering = "NONE"
 side = "CLIENT"
 
 [[dependencies.figura]]
 modId = "minecraft"
 mandatory = true
-versionRange = "[${minecraft_version},)"
+versionRange = "[26.3,26.4)"
 ordering = "NONE"
 side = "CLIENT"
 
-# this addon is a port of features already included, so we want to trigger
-# a "friendly" dependency conflict instead of running into a mixin error
 [[dependencies.figura]]
 modId = "figurav5addon"
 type = "incompatible"

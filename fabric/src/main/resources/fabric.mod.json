@@ -3,12 +3,13 @@
   "id": "figura",
   "version": "${version}",
   "name": "Figura",
-  "description": "Extensive customization of the Player model",
+  "description": "Extensive customization of the Player model (offline FSB build)",
   "authors": [
     "skyrina",
     "lumelia",
     "UnlikePaladin",
-    "omoflop"
+    "omoflop",
+    "Vit_aki"
   ],
   "contributors": [
     "TooManyLimits",
@@ -21,7 +22,7 @@
   ],
   "contact": {
     "homepage": "https://github.com/FiguraMC/Figura",
-    "issues": "https://github.com/FiguraMC/Figura/issues"
+    "issues": "https://github.com/vitakik1232-droid/Figura-Offline"
   },
   "license": "Polyform-Noncommercial-1.0.0",
   "icon": "assets/figura/icon.png",
@@ -43,8 +44,8 @@
   ],
   "depends": {
     "java": ">=${java_version}",
-    "minecraft": "<=${minecraft_version} >1.21.1",
-    "fabricloader": ">=0.15"
+    "minecraft": ">=26.3 <26.4",
+    "fabricloader": ">=${fabric_loader_version}"
   },
   "conflicts": {
     "immersive_portals": "*",
@@ -59,10 +60,8 @@
     "modmenu": {
       "links": {
         "Discord": "https://discord.figuramc.org/",
-        "Ko-fi": "https://ko-fi.com/skyrina",
-        "Open Collective": "https://opencollective.com/figura",
         "Modrinth": "https://modrinth.com/mod/figura/",
-        "GitHub": "https://github.com/FiguraMC/Figura"
+        "GitHub": "https://github.com/vitakik1232-droid/Figura-Offline"
       }
     }
   }
