@@ -12,5 +12,6 @@ include("common")
 include("server-common")
 include("fabric")
 include("neoforge")
+include("spigot")
 
 rootProject.name = "Figura"
