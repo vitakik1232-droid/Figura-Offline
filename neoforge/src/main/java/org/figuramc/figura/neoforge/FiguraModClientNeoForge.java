@@ -11,12 +11,15 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import org.figuramc.figura.FiguraMod;
 import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.avatar.AvatarManager;
 import org.figuramc.figura.config.ConfigManager;
 import org.figuramc.figura.config.neoforge.ModConfig;
+import org.figuramc.figura.gui.FiguraPortraitRenderer;
+import org.figuramc.figura.gui.FiguraPortraitRenderState;
 import org.figuramc.figura.gui.neoforge.GuiOverlay;
 import org.figuramc.figura.gui.neoforge.GuiUnderlay;
 import org.figuramc.figura.utils.neoforge.FiguraResourceListenerImpl;
@@ -45,6 +48,11 @@ public class FiguraModClientNeoForge extends FiguraMod {
     public static void registerOverlays(RegisterGuiLayersEvent event) {
         event.registerAboveAll(new Identifier(FiguraMod.MOD_ID, "figura_overlay"), new GuiOverlay());
         event.registerBelowAll(new Identifier(FiguraMod.MOD_ID, "figura_underlay"), new GuiUnderlay());
+    }
+
+    @SubscribeEvent
+    public static void registerPortraitRenderer(RegisterPictureInPictureRenderersEvent event) {
+        event.register(FiguraPortraitRenderState.class, FiguraPortraitRenderer::new);
     }
 
     private static final List<Identifier> vanillaOverlays = new ArrayList<>();

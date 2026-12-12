@@ -9,6 +9,7 @@
     "ElytraLayerAccessor",
     "GuiMixin",
     "GuiRendererMixinForge",
+    "GameRendererMixinForge",
     "HumanoidArmorLayerMixinForge",
     "LevelRendererMixinForge"
   ],

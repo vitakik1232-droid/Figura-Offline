@@ -8,6 +8,7 @@
     "ElytraLayerAccessor",
     "GuiMixin",
     "GuiRendererMixinFabric",
+    "GameRendererMixinFabric",
     "HumanoidArmorLayerMixinFabric",
     "LevelRendererMixinFabric"
   ],
