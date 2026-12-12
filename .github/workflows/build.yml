@@ -33,6 +33,74 @@ jobs:
       - name: Build all selected targets
         run: ./gradlew --no-daemon clean :server-common:build :common:build :fabric:build :neoforge:build :spigot:build
 
+      - name: Smoke-test Fabric client
+        run: |
+          python3 - <<'PY'
+          import subprocess, time, sys
+          task = ":fabric:runClient"
+          log = open("fabric-runClient.log", "w")
+          process = subprocess.Popen(["xvfb-run", "-a", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
+          deadline = time.time() + 240
+          ready = False
+          while time.time() < deadline:
+              time.sleep(2)
+              log.flush()
+              try:
+                  content = open("fabric-runClient.log", errors="replace").read()
+              except OSError:
+                  content = ""
+              if "Sound engine started" in content:
+                  ready = True
+                  break
+              if process.poll() is not None:
+                  break
+          if ready:
+              process.terminate()
+              try: process.wait(timeout=20)
+              except subprocess.TimeoutExpired:
+                  process.kill(); process.wait()
+              print("Fabric runClient reached the in-game sound-engine initialization.")
+              sys.exit(0)
+          if process.poll() is None:
+              process.kill(); process.wait()
+          print(open("fabric-runClient.log", errors="replace").read()[-12000:])
+          sys.exit(1)
+          PY
+
+      - name: Smoke-test NeoForge client
+        run: |
+          python3 - <<'PY'
+          import subprocess, time, sys
+          task = ":neoforge:runClient"
+          log = open("neoforge-runClient.log", "w")
+          process = subprocess.Popen(["xvfb-run", "-a", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
+          deadline = time.time() + 240
+          ready = False
+          while time.time() < deadline:
+              time.sleep(2)
+              log.flush()
+              try:
+                  content = open("neoforge-runClient.log", errors="replace").read()
+              except OSError:
+                  content = ""
+              if "Sound engine started" in content:
+                  ready = True
+                  break
+              if process.poll() is not None:
+                  break
+          if ready:
+              process.terminate()
+              try: process.wait(timeout=20)
+              except subprocess.TimeoutExpired:
+                  process.kill(); process.wait()
+              print("NeoForge runClient reached the in-game sound-engine initialization.")
+              sys.exit(0)
+          if process.poll() is None:
+              process.kill(); process.wait()
+          print(open("neoforge-runClient.log", errors="replace").read()[-12000:])
+          sys.exit(1)
+          PY
+
       - name: Upload Fabric JAR
         if: always() && hashFiles('fabric/build/libs/*fabric-mc.jar') != ''
         uses: actions/upload-artifact@v4
