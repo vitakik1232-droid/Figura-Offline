@@ -3,7 +3,6 @@ package org.figuramc.figura.utils.ui;
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.font.GlyphInfo;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -11,15 +10,12 @@ import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GlyphSource;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryList;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
-import net.minecraft.client.renderer.state.gui.GuiTextRenderState;
 import net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -49,7 +45,6 @@ import org.figuramc.figura.gui.screens.FiguraConfirmScreen;
 import org.figuramc.figura.gui.widgets.ContextMenu;
 import org.figuramc.figura.gui.widgets.FiguraWidget;
 import org.figuramc.figura.math.vector.FiguraVec4;
-import org.figuramc.figura.mixin.font.FontAccessor;
 import org.figuramc.figura.mixin.gui.GuiGraphicsExtractorAccessor;
 import org.figuramc.figura.model.rendering.EntityRenderMode;
 import org.figuramc.figura.utils.FiguraIdentifier;
@@ -445,8 +440,13 @@ public final class UIHelper {
         color = adjustColor(color);
         outline = adjustColor(outline);
 
-        ((GuiGraphicsExtractorAccessor)gui).figura$getRenderState().addText(new OutlinedGuiTextRenderState(textRenderer, text.getVisualOrderText(), new Matrix3x2f(gui.pose()), x, y, color, outline, ((GuiGraphicsExtractorAccessor)gui).figura$getScissorStack().peek()));
-
+        // GuiTextRenderState is final in Minecraft 26.3. Use ordinary GUI text submissions.
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx != 0 || dy != 0)
+                    gui.text(textRenderer, text, x + dx, y + dy, outline, false);
+            }
+        }
         gui.text(textRenderer, text, x, y, color, false);
     }
 
@@ -602,58 +602,4 @@ public final class UIHelper {
         RenderSystem.setShaderLights(buffer.slice());
     }
 
-    // This is purely the outline to match vanilla, a second regular text state is also required.
-    public static class OutlinedGuiTextRenderState extends GuiTextRenderState {
-        public OutlinedGuiTextRenderState(Font font, FormattedCharSequence formattedCharSequence, Matrix3x2f matrix3x2f, int x, int y, int color, int outlineColor, @Nullable ScreenRectangle screenRectangle) {
-            super(font, formattedCharSequence, matrix3x2f, x, y, color, 0, false, false, screenRectangle);
-            this.formattedCharSequence = formattedCharSequence;
-            this.outlineColor = outlineColor;
-        }
-
-        private final int outlineColor;
-        private final FormattedCharSequence formattedCharSequence;
-        private Font.PreparedText preparedText;
-        private ScreenRectangle bounds;
-
-        @Override
-        public Font.PreparedText ensurePrepared() {
-            if (this.preparedText == null) {
-                Font.PreparedTextBuilder preparedTextBuilder = font.new PreparedTextBuilder(0, 0, outlineColor, false, false);
-
-                for (int l = -1; l <= 1; l++) {
-                    for (int m = -1; m <= 1; m++) {
-                        if (l != 0 || m != 0) {
-                            float[] fs = new float[]{x};
-                            int n = l;
-                            int o = m;
-                            formattedCharSequence.accept((lx, style, mx) -> {
-                                boolean bl = style.isBold();
-                                GlyphSource fontSet = ((FontAccessor) font).figura$getFontSet(style.getFont());
-                                GlyphInfo glyphInfo = fontSet.getGlyph(mx).info();
-                                preparedTextBuilder.x = fs[0] + n * glyphInfo.getShadowOffset();
-                                preparedTextBuilder.y = y + o * glyphInfo.getShadowOffset();
-                                fs[0] += glyphInfo.getAdvance(bl);
-                                return preparedTextBuilder.accept(lx, style.withColor(outlineColor), mx);
-                            });
-                        }
-                    }
-                }
-
-                this.preparedText = preparedTextBuilder;
-                ScreenRectangle screenRectangle = this.preparedText.bounds();
-                if (screenRectangle != null) {
-                    screenRectangle = screenRectangle.transformMaxBounds(this.pose);
-                    this.bounds = this.scissor != null ? this.scissor.intersection(screenRectangle) : screenRectangle;
-                }
-            }
-            return preparedText;
-        }
-
-        @Nullable
-        @Override
-        public ScreenRectangle bounds() {
-            this.ensurePrepared();
-            return bounds;
-        }
-    }
 }
