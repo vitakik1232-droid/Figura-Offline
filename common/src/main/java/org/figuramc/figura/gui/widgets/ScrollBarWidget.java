@@ -47,7 +47,7 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
-        if (!this.isActive() || !this.isHoveredOrFocused() || !this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()))
+        if (!this.isActive() || !this.(isHovered() || isFocused()) || !this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()))
             return false;
 
         if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT) {
@@ -150,12 +150,13 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor gui) {
         if (!isVisible())
             return;
 
-        isHovered = this.isMouseOver(mouseX, mouseY);
+        isHovered = this.isMouseOver(gui.mouseX(), gui.mouseY());
 
+        float delta = 0f;
         // render the scroll
         UIHelper.enableBlend();
         int x = getX();
@@ -170,7 +171,7 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
 
         // render head
         lerpPos(delta);
-        gui.blit(GuiPipeline.TEXTURED, SCROLLBAR_TEXTURE, x, (int) (y + Math.round(Mth.lerp(scrollPos, 0, height - headHeight))), 0f, isHoveredOrFocused() || isScrolling ? headHeight : 0f, headWidth, headHeight, 20, 40);
+        gui.blit(GuiPipeline.TEXTURED, SCROLLBAR_TEXTURE, x, (int) (y + Math.round(Mth.lerp(scrollPos, 0, height - headHeight))), 0f, (isHovered() || isFocused()) || isScrolling ? headHeight : 0f, headWidth, headHeight, 20, 40);
     }
 
     @Override

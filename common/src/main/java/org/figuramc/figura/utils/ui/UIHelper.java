@@ -26,7 +26,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
@@ -246,7 +246,7 @@ public final class UIHelper {
     }
 
     public static void blit(GuiGraphicsExtractor gui, int x, int y, int width, int height, Identifier texture) {
-        gui.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0f, 0f, width, height, 1, 1, 1, 1);
+        gui.blit(GuiPipeline.TEXTURED, texture, x, y, 0f, 0f, width, height, 1, 1, 1, 1);
     }
 
     public static void renderAnimatedBackground(GuiGraphicsExtractor gui, Identifier texture, float x, float y, float width, float height, float textureWidth, float textureHeight, double speed, float delta) {
@@ -330,16 +330,16 @@ public final class UIHelper {
 
         // left
         int w = width / 2;
-        gui.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, w, height, w, regionHeight, textureWidth, textureHeight);
+        gui.blit(GuiPipeline.TEXTURED, texture, x, y, u, v, w, height, w, regionHeight, textureWidth, textureHeight);
 
         // right
         x += w;
         if (width % 2 == 1) w++;
-        gui.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u + regionWidth - w, v, w, height, w, regionHeight, textureWidth, textureHeight);
+        gui.blit(GuiPipeline.TEXTURED, texture, x, y, u + regionWidth - w, v, w, height, w, regionHeight, textureWidth, textureHeight);
     }
 
     public static void renderSprite(GuiGraphicsExtractor gui, int x, int y, int z, int width, int height, TextureAtlasSprite sprite) {
-        gui.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, z);
+        gui.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, width, height, z);
     }
 
     private static void quad(GuiGraphicsExtractor gui, Matrix3x2f pose, float x, float y, float width, float height, float u, float v, float regionWidth, float regionHeight, int textureWidth, int textureHeight, @Nullable Identifier texture) {
@@ -356,18 +356,17 @@ public final class UIHelper {
 
         TextureSetup setup;
         if (texture != null) {
-            AbstractTexture gpuTexture = Minecraft.getInstance().getTextureManager().getTexture(texture);
-            setup = TextureSetup.singleTexture(gpuTexture.getTextureView(), gpuTexture.getSampler());
+            TextureHandle gpuTexture = Minecraft.getInstance().getTextureManager().getTexture(texture);
+            setup = TextureSetup.singleTexture(gpuTexture.textureView(), gpuTexture.sampler());
         } else {
             setup = TextureSetup.noTexture();
         }
-        ((GuiGraphicsExtractorAccessor)gui).figura$getRenderState().addBlitToCurrentLayer(new BlitRenderState(RenderPipelines.GUI_TEXTURED, setup, pose, (int) x, (int) y, (int) x1, (int) y1, u0, u1, v0, v1, -1, ((GuiGraphicsExtractorAccessor)gui).figura$getScissorStack().peek()));
+        ((GuiGraphicsExtractorAccessor)gui).figura$getRenderState().addBlitToCurrentLayer(new BlitRenderState(GuiPipeline.TEXTURED, setup, pose, (int) x, (int) y, (int) x1, (int) y1, u0, u1, v0, v1, -1, ((GuiGraphicsExtractorAccessor)gui).figura$getScissorStack().peek()));
     }
 
     public static void renderWithoutScissors(GuiGraphicsExtractor gui, Consumer<GuiGraphicsExtractor> toRun) {
         // very jank
         gui.enableScissor(0, 0, 1, 1);
-        RenderSystem.disableScissorForRenderTypeDraws();
         toRun.accept(gui);
         gui.disableScissor();
     }
@@ -604,8 +603,14 @@ public final class UIHelper {
 
     // This is purely the outline to match vanilla, a second regular text state is also required.
     public static class OutlinedGuiTextRenderState extends GuiTextRenderState {
+        private final Font figuraFont;
+        private final int figuraX;
+        private final int figuraY;
         public OutlinedGuiTextRenderState(Font font, FormattedCharSequence formattedCharSequence, Matrix3x2f matrix3x2f, int x, int y, int color, int outlineColor, @Nullable ScreenRectangle screenRectangle) {
             super(font, formattedCharSequence, matrix3x2f, x, y, color, 0, false, false, screenRectangle);
+            this.figuraFont = font;
+            this.figuraX = x;
+            this.figuraY = y;
             this.formattedCharSequence = formattedCharSequence;
             this.outlineColor = outlineColor;
         }
@@ -618,12 +623,12 @@ public final class UIHelper {
         @Override
         public Font.PreparedText ensurePrepared() {
             if (this.preparedText == null) {
-                Font.PreparedTextBuilder preparedTextBuilder = font.new PreparedTextBuilder(0, 0, outlineColor, false, false);
+                Font.PreparedTextBuilder preparedTextBuilder = figuraFont.new PreparedTextBuilder(0, 0, outlineColor, false, false);
 
                 for (int l = -1; l <= 1; l++) {
                     for (int m = -1; m <= 1; m++) {
                         if (l != 0 || m != 0) {
-                            float[] fs = new float[]{x};
+                            float[] fs = new float[]{figuraX};
                             int n = l;
                             int o = m;
                             formattedCharSequence.accept((lx, style, mx) -> {
@@ -631,7 +636,7 @@ public final class UIHelper {
                                 GlyphSource fontSet = ((FontAccessor) font).figura$getFontSet(style.getFont());
                                 GlyphInfo glyphInfo = fontSet.getGlyph(mx).info();
                                 preparedTextBuilder.x = fs[0] + n * glyphInfo.getShadowOffset();
-                                preparedTextBuilder.y = y + o * glyphInfo.getShadowOffset();
+                                preparedTextBuilder.y = figuraY + o * glyphInfo.getShadowOffset();
                                 fs[0] += glyphInfo.getAdvance(bl);
                                 return preparedTextBuilder.accept(lx, style.withColor(outlineColor), mx);
                             });

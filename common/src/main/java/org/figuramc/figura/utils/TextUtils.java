@@ -77,7 +77,7 @@ public class TextUtils {
         text.visit((style, string) -> {
             ret.append(Component.literal(string).withStyle(style.getClickEvent() != null && pred.test(style.getClickEvent()) ? style.withClickEvent(null) : style));
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
         return ret;
     }
 
@@ -267,7 +267,7 @@ public class TextUtils {
             }
 
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
 
         return ret;
     }
@@ -344,7 +344,7 @@ public class TextUtils {
         text.visit((style, string) -> {
             ret.append(Component.literal(string).withStyle(predicate.test(style) ? newStyle.applyTo(style) : style));
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
         return ret;
     }
 
@@ -360,7 +360,7 @@ public class TextUtils {
 
             ret.append(current);
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
         return ret;
     }
 
@@ -402,7 +402,7 @@ public class TextUtils {
         formattedText.visit((style, string) -> {
             builder.append(Component.literal(string).withStyle(style));
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
         return builder;
     }
 
@@ -421,7 +421,7 @@ public class TextUtils {
 
             counter.append(string);
             return counter.length() > endIndex ? FormattedText.STOP_ITERATION : Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
         return builder;
     }
 
@@ -463,7 +463,7 @@ public class TextUtils {
 
             builder.append(Component.literal(string).withStyle(style));
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
         return builder;
     }
 
@@ -473,7 +473,7 @@ public class TextUtils {
             StringBuilder str = new StringBuilder(string).reverse();
             builder[0] = Component.literal(str.toString()).withStyle(style).append(builder[0]);
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
         return builder[0];
     }
 

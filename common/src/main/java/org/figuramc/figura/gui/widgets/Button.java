@@ -56,12 +56,12 @@ public class Button extends net.minecraft.client.gui.components.Button implement
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor gui) {
         if (!this.isVisible())
             return;
+        float delta = 0f;
 
-        // update hovered
-        this.setHovered(this.isMouseOver(mouseX, mouseY));
+        // Hover state is calculated by AbstractWidget before this extraction hook.
 
         // render button
         // render texture
@@ -77,7 +77,7 @@ public class Button extends net.minecraft.client.gui.components.Button implement
 
     @Override
     public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
-        return this.isHoveredOrFocused() && this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()) && super.mouseClicked(mouseButtonEvent, bl);
+        return this.(isHovered() || isFocused()) && this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()) && super.mouseClicked(mouseButtonEvent, bl);
     }
 
     @Override
@@ -118,7 +118,7 @@ public class Button extends net.minecraft.client.gui.components.Button implement
     protected int getU() {
         if (!this.isActive())
             return 0;
-        else if (this.isHoveredOrFocused())
+        else if (this.(isHovered() || isFocused()))
             return 2;
         else
             return 1;

@@ -42,10 +42,10 @@ public abstract class AbstractContainerElement extends AbstractContainerEventHan
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor gui) {
         for (GuiEventListener listener : this.children) {
             if (listener instanceof Renderable widget)
-                widget.extractRenderState(gui, mouseX, mouseY, delta);
+                widget.extractRenderState(gui);
         }
     }
 
@@ -122,7 +122,7 @@ public abstract class AbstractContainerElement extends AbstractContainerEventHan
             if (listener instanceof FiguraWidget drawable)
                 drawable.setVisible(visible);
             else if (listener instanceof AbstractWidget widget)
-                widget.visible = visible;
+                widget.setVisible(visible);
         }
     }
 
@@ -187,7 +187,7 @@ public abstract class AbstractContainerElement extends AbstractContainerEventHan
     }
 
     @Override
-    public NarrationPriority narrationPriority() {
+    public NarrationPriority narrationPriority(NarrationTrigger trigger) {
         return NarrationPriority.NONE;
     }
 }

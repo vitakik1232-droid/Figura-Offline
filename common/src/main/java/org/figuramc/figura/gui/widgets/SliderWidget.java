@@ -86,9 +86,10 @@ public class SliderWidget extends ScrollBarWidget {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor gui) {
+        float delta = 0f;
         // set hovered
-        this.isHovered = this.isMouseOver(mouseX, mouseY);
+        this.isHovered = this.isMouseOver(gui.mouseX(), gui.mouseY());
 
         // render button
         UIHelper.enableBlend();
@@ -108,7 +109,7 @@ public class SliderWidget extends ScrollBarWidget {
 
         // draw header
         lerpPos(delta);
-        gui.blit(GuiPipeline.TEXTURED, SLIDER_TEXTURE, (int) (x + Math.round(Mth.lerp(scrollPos, 0, width - headWidth))), y, isActive() ? (isHoveredOrFocused() || isScrolling ? headWidth * 2 : headWidth) : 0f, 5f, headWidth, headHeight, 33, 16);
+        gui.blit(GuiPipeline.TEXTURED, SLIDER_TEXTURE, (int) (x + Math.round(Mth.lerp(scrollPos, 0, width - headWidth))), y, isActive() ? ((isHovered() || isFocused()) || isScrolling ? headWidth * 2 : headWidth) : 0f, 5f, headWidth, headHeight, 33, 16);
     }
 
     // -- getters and setters -- // 

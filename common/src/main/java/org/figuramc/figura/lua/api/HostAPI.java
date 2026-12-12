@@ -517,8 +517,7 @@ public class HostAPI {
         GpuBuffer gpuBuffer = RenderSystem.getDevice()
                 .createBuffer(() -> "Figura Screenshot buffer", 9, (long) width * height * gpuTexture.getFormat().blockSize());
         RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(gpuTexture, gpuBuffer, 0L, 0);
-        try {
-            try (GpuBufferSlice.MappedView readView = gpuBuffer.map(true, false)) {
+        try (GpuBufferSlice.MappedView readView = gpuBuffer.map(true, false)) {
                 for (int k = 0; k < height; k++) {
                     for (int l = 0; l < width; l++) {
                         int m = readView.data().getInt((l + k * width) * gpuTexture.getFormat().blockSize());
@@ -526,9 +525,8 @@ public class HostAPI {
                     }
                 }
 
-            }
-            gpuBuffer.close();
         }
+        gpuBuffer.close();
         return owner.luaRuntime.texture.register(name, nativeImage, true);
     }
 
