@@ -3,6 +3,7 @@ package org.figuramc.figura.neoforge;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -50,7 +51,12 @@ public class FiguraModClientNeoForge extends FiguraMod {
 
     @SubscribeEvent
     public static void registerResourceListener(AddClientReloadListenersEvent event) {
-        getResourceListeners().forEach(figuraResourceListener -> event.addListener(Identifier.fromNamespaceAndPath(FiguraMod.MOD_ID, figuraResourceListener.id()), (FiguraResourceListenerImpl)figuraResourceListener));
+        getResourceListeners().forEach(figuraResourceListener ->
+                event.addListener(
+                        Identifier.fromNamespaceAndPath(FiguraMod.MOD_ID, figuraResourceListener.id()),
+                        (ResourceManagerReloadListener) manager -> figuraResourceListener.reloadConsumer().accept(manager)
+                )
+        );
     }
 
     @SubscribeEvent
