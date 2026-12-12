@@ -28,11 +28,13 @@ public class PlatformUtils {
 
     @ExpectPlatform
     public static boolean isModLoaded(String modId) {
+        if (Boolean.getBoolean("figura.standalone_testing")) return false;
         throw new AssertionError();
     }
 
     @ExpectPlatform
     public static String getModVersion(String modId) {
+        if (Boolean.getBoolean("figura.standalone_testing")) return "(testbench)";
         throw new AssertionError();
     }
 
@@ -62,11 +64,17 @@ public class PlatformUtils {
 
     @ExpectPlatform
     public static ModLoader getModLoader(){
+        if (Boolean.getBoolean("figura.standalone_testing")) return ModLoader.FORGE;
         throw new AssertionError();
     }
 
     @ExpectPlatform
     public static InputStream loadFileFromRoot(String file) throws FileNotFoundException {
+        if (Boolean.getBoolean("figura.standalone_testing")) {
+            InputStream stream = PlatformUtils.class.getResourceAsStream(file.startsWith("/") ? file : "/" + file);
+            if (stream != null) return stream;
+            throw new FileNotFoundException(file);
+        }
         throw new AssertionError();
     }
 }
