@@ -46,6 +46,7 @@ processResources {
     properties.put("version", project.jarVersion)
     properties.put("java_version", rootProject.java_version)
     properties.put("minecraft_version", rootProject.minecraft_version)
+    properties.put("fabric_loader_version", rootProject.fabric_loader_version)
     properties.put("assets_version", rootProject.assets_version)
     properties.forEach((k, v) -> inputs.property(k, v.toString()))
     filesMatching("fabric.mod.json") { expand properties }
@@ -56,7 +57,7 @@ shadowJar {
     configurations = [project.configurations.shadowCommon]
     archiveClassifier.set "fabric-mc"
     from("LICENSE") {
-        rename { String.valueOf("$archives_base_name").toUpperCase() + "_${it}" }
+        rename { String.valueOf(rootProject.archives_base_name).toUpperCase() + "_${it}" }
     }
 }
 
@@ -77,7 +78,7 @@ components.java {
 publishing {
     publications {
         maven(MavenPublication) {
-            artifactId = "${project.archivesBaseName}-${project.name}"
+            artifactId = "${rootProject.archives_base_name}-${project.name}"
             version = project.version
             artifact(shadowJar) { builtBy shadowJar }
             artifact(sourcesJar) { builtBy sourcesJar; classifier 'sources' }
