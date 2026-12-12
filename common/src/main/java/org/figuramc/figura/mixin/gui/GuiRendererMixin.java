@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -33,10 +34,10 @@ public class GuiRendererMixin {
     }
 
     @Inject(method = "preparePictureInPictureState", at = @At("HEAD"), cancellable = true)
-    private <T extends PictureInPictureRenderState> void renderPaperDoll(T pictureInPictureRenderState, int i, CallbackInfo ci) {
+    private <T extends PictureInPictureRenderState> void renderPaperDoll(T pictureInPictureRenderState, int i, boolean bl, CallbackInfoReturnable<Boolean> cir) {
         if (pictureInPictureRenderState instanceof GuiEntityRenderStateExtension extension && (extension.getRenderMode() != null && extension.getRenderMode() == EntityRenderMode.PAPERDOLL)) {
             figura$paperDollRenderer.prepare((GuiEntityRenderState) pictureInPictureRenderState, this.renderState, featureRenderDispatcher, i);
-            ci.cancel();
+            cir.setReturnValue(false);
         }
     }
 
