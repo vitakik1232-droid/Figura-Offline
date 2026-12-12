@@ -51,6 +51,8 @@ allprojects {
     }
 
     repositories {
+        // Use a Maven Central mirror to avoid transient 429 responses from repo.maven.apache.org in CI.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         maven { url 'https://jitpack.io' }
     }
 
