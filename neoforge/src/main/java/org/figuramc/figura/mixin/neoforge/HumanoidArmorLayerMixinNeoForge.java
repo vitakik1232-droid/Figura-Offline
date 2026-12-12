@@ -68,7 +68,7 @@ public abstract class HumanoidArmorLayerMixinNeoForge<S extends HumanoidRenderSt
     @Unique
     private Avatar figura$avatar;
 
-    public HumanoidArmorLayerMixinFabric(RenderLayerParent<S, M> context) {
+    public HumanoidArmorLayerMixinNeoForge(RenderLayerParent<S, M> context) {
         super(context);
     }
 
