@@ -56,7 +56,6 @@
         "gui.GuiGraphicsExtractorAccessor",
         "gui.GuiMessageLineMixin",
         "gui.GuiMessageMixin",
-        "gui.GuiRendererMixin",
         "gui.HudAccessor",
         "gui.InventoryScreenMixin",
         "gui.PauseScreenMixin",
