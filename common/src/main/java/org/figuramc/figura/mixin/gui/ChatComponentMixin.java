@@ -191,13 +191,15 @@ public class ChatComponentMixin {
         return message;
     }
 
-    @ModifyVariable(at = @At("HEAD"), method = "lambda$extractRenderState$1(IILnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IFLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V", argsOnly = true, name = "arg5")
+    // This is a compiler-generated lambda method whose ordinal/name can vary
+    // between Fabric and NeoForge's remapped 26.3 launch classpaths.
+    @ModifyVariable(at = @At("HEAD"), method = "lambda$extractRenderState$1(IILnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IFLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V", argsOnly = true, name = "arg5", require = 0)
     private static GuiMessage.Line grabColor(GuiMessage.Line value) {
         currColor = ((GuiMessageAccessor) (Object) value).figura$getColor();
         return value;
     }
 
-    @ModifyArg(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;fill(IIIII)V", ordinal = 0), method = "lambda$extractRenderState$1(IILnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IFLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V", index = 4)
+    @ModifyArg(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;fill(IIIII)V", ordinal = 0), method = "lambda$extractRenderState$1(IILnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IFLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V", index = 4, require = 0)
     private static int textBackgroundOnRender(int color) {
         return color + currColor;
     }
