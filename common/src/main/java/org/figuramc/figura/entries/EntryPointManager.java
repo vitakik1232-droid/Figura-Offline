@@ -31,6 +31,11 @@ public class EntryPointManager {
 
     @ExpectPlatform
     private static <T> Set<T> load(String name, Class<T> clazz) {
+        // The merged common source set in the NeoForge dev launcher does not
+        // receive Architectury's ExpectPlatform rewrite. Entry points are
+        // optional extensions; omit them only in the isolated CI smoke test.
+        if (Boolean.getBoolean("figura.standalone_testing"))
+            return Set.of();
         throw new AssertionError();
     }
 }
