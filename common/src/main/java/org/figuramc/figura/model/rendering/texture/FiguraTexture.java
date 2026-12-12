@@ -87,7 +87,7 @@ public class FiguraTexture implements TextureHandle, AutoCloseable {
     }
 
     public FiguraTexture(Avatar owner, String name, int width, int height) {
-        super(FiguraIdentifier.of("avatar_tex/" + owner.owner + "/" + UUID.randomUUID()));
+        this.location = FiguraIdentifier.of("avatar_tex/" + owner.owner + "/" + UUID.randomUUID());
         this.nativeImageTexture = new NativeImage(width, height, true);
         this.name = name;
         this.owner = owner;
@@ -201,9 +201,6 @@ public class FiguraTexture implements TextureHandle, AutoCloseable {
         return nativeImageTexture.getHeight();
     }
 
-    public Identifier getLocation() {
-        return this.resourceId();
-    }
 
 
     // -- lua stuff -- // 

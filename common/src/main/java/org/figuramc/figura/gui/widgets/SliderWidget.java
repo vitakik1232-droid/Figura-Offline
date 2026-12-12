@@ -120,7 +120,7 @@ public class SliderWidget extends ScrollBarWidget {
 
     @Override
     public void setScrollProgress(double amount, boolean force) {
-        steppedPos = force ? amount : Mth.clamp(amount, 0d, 1d);
+        steppedPos = force ? amount : Math.clamp(amount, 0d, 1d);
         super.setScrollProgress(amount, force);
     }
 

@@ -61,7 +61,7 @@ public class TextUtils {
             }
 
             return Optional.empty();
-        }, Style.EMPTY);
+        }, Style.EMPTY, Style.EMPTY);
 
         // add the last text iteration then return
         textList.add(currentText[0]);
@@ -505,7 +505,7 @@ public class TextUtils {
     }
 
     public static Component trim(FormattedText text) {
-        String string = text.getString();
+        String string = text.getString(Integer.MAX_VALUE);
         int start = 0;
         int end = string.length();
 

@@ -82,7 +82,7 @@ public class TextField extends AbstractContainerElement {
             return false;
 
         // hacky
-        mouseX = Mth.clamp(mouseX, field.getX(), field.getX() + field.getWidth() - 1);
+        mouseX = Math.clamp(mouseX, field.getX(), field.getX() + field.getWidth() - 1);
         mouseY = Mth.clamp(mouseY, field.getY(), field.getY() + field.getHeight() - 1);
 
         return super.mouseClicked(new MouseButtonEvent(mouseX, mouseY, mouseButtonEvent.buttonInfo()), bl);
