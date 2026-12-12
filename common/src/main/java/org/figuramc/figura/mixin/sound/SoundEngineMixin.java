@@ -112,13 +112,14 @@ public abstract class SoundEngineMixin implements SoundEngineAccessor {
             avatar.reloadCustomSounds();
     }
 
-    // targeting getGain is more likely to target more versions of Minecraft, but targeting the `listeners` list blocks subtitles. I believe blocking subtitles was more important.
-    // If we end up targeting a version of minecraft with no subtitles, use getGain. In vanilla, `listeners` is only used for subtitles and may not be in versions without subtitles.
-    //@Inject(at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/audio/Listener;getGain()Z"), method = "play", cancellable = true)
-    @Inject(at = @At(value = "INVOKE", target = "Ljava/util/List;isEmpty()Z"), method = "play", cancellable = true)
+    // Hook after the sound instance has resolved its selected sound. This
+    // stable API invocation replaces the version-sensitive listeners-list check.
+    @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;getSound()Lnet/minecraft/client/resources/sounds/Sound;"), method = "play", cancellable = true)
     public void play(SoundInstance sound, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
-        // "Can hear sound" check stolen from 381 of SoundEngine
-        float g = Math.max(sound.getVolume(), 1.0F) * (float)sound.getSound().getAttenuationDistance();
+        // "Can hear sound" check based on the resolved sound.
+        net.minecraft.client.resources.sounds.Sound resolvedSound = sound.getSound();
+        if (resolvedSound == null) return;
+        float g = Math.max(sound.getVolume(), 1.0F) * (float) resolvedSound.getAttenuationDistance();
         Vec3 pos = new Vec3(sound.getX(), sound.getY(), sound.getZ());
         if (sound.isRelative() || sound.getAttenuation() == Attenuation.NONE || this.listener.getTransform().position().distanceToSqr(pos) < (double)(g * g)){
             // Run sound event
