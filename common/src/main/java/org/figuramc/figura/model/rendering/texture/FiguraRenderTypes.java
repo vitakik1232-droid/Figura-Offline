@@ -153,9 +153,16 @@ public enum FiguraRenderTypes {
         );
     }
 
-    public static class FiguraRenderPipelines extends RenderPipelines {
-        protected static RenderPipeline.Snippet FIGURA_SOLID_SNIPPET = RenderPipeline.builder(MATRICES_FOG_SNIPPET, GLOBALS_SNIPPET).withVertexShader("core/rendertype_lines").withFragmentShader("core/rendertype_lines").withColorWrite(true).withDepthWrite(true).withBlend(BlendFunction.TRANSLUCENT).withCull(false).withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.QUADS).buildSnippet();
-
-        public static RenderPipeline FIGURA_SOLID = register(RenderPipeline.builder(FIGURA_SOLID_SNIPPET).withLocation(new FiguraIdentifier("pipeline/solid")).build());
+    public static class FiguraRenderPipelines {
+        public static final RenderPipeline FIGURA_SOLID = RenderPipeline.builder()
+                .withLocation(new FiguraIdentifier("pipeline/solid"))
+                .withVertexShader("core/rendertype_lines")
+                .withFragmentShader("core/rendertype_lines")
+                .withColorWrite(true)
+                .withDepthWrite(true)
+                .withBlend(BlendFunction.TRANSLUCENT)
+                .withCull(false)
+                .withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.QUADS)
+                .build();
     }
 }
