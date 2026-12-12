@@ -28,7 +28,7 @@ public class PayloadWrapper<P extends Packet> implements CustomPacketPayload {
 
     public Identifier id() {
         var id = source.getId();
-        return new Identifier(id.namespace(), id.path());
+        return Identifier.fromNamespaceAndPath(id.namespace(), id.path());
     }
 
     @Override
