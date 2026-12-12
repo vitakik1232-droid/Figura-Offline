@@ -2,6 +2,7 @@ package org.figuramc.figura.utils;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 import org.figuramc.figura.math.vector.FiguraVec3;
 import org.figuramc.figura.math.vector.FiguraVec4;
 
@@ -110,9 +111,13 @@ public class ColorUtils {
 
         try {
             ChatFormatting formatting = ChatFormatting.valueOf(hex.toUpperCase(Locale.US));
-            Integer i = formatting.getColor();
-            if (i != null)
-                return intToRGB(i);
+            var textColor = TextColor.fromLegacyFormat(formatting);
+
+            if (textColor == null)
+                return hexStringToRGB(hex, fallback);
+
+            var i = textColor.getValue();
+            return intToRGB(i);
         } catch (Exception ignored) {}
 
         return hexStringToRGB(hex, fallback);

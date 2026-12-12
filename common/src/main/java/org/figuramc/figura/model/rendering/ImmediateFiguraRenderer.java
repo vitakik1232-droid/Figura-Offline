@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import org.figuramc.figura.FiguraMod;
@@ -21,11 +22,12 @@ import org.figuramc.figura.math.matrix.FiguraMat4;
 import org.figuramc.figura.math.vector.FiguraVec3;
 import org.figuramc.figura.math.vector.FiguraVec4;
 import org.figuramc.figura.model.*;
+import org.figuramc.figura.model.rendering.nodeRenderer.FiguraSubmission;
 import org.figuramc.figura.model.rendering.texture.FiguraRenderTypes;
 import org.figuramc.figura.model.rendering.texture.FiguraTexture;
 import org.figuramc.figura.model.rendering.texture.FiguraTextureSet;
 import org.figuramc.figura.model.rendertasks.RenderTask;
-import org.figuramc.figura.utils.ColorUtils;
+import org.figuramc.figura.utils.*;
 import org.figuramc.figura.utils.ui.UIHelper;
 
 import java.util.*;
@@ -39,7 +41,14 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
     public static final FiguraMat4 CAMERA_POS_TO_WORLD_MATRIX = FiguraMat4.of();
 
     private static final PartCustomization pivotOffsetter = new PartCustomization();
-    protected static final VertexBuffer VERTEX_BUFFER = new VertexBuffer();
+
+    protected FiguraModelPart currentPart;
+
+    private static final double HUD_OVERLAY_Z_THRESHOLD = 500.0;
+
+    protected VertexBuffer vertexBuffer;
+    private final List<FiguraSubmission.QueuedRenderTask> queuedRenderTasks = new ArrayList<>();
+    private final List<FiguraSubmission.QueuedPivotBox> queuedPivotBoxes = new ArrayList<>();
 
     public ImmediateFiguraRenderer(Avatar avatar) {
         super(avatar);
@@ -117,6 +126,11 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
         // flag rendering state
         this.isRendering = true;
 
+        // clear last data
+        this.vertexBuffer = new VertexBuffer();
+        this.queuedRenderTasks.clear();
+        this.queuedPivotBoxes.clear();
+
         // iris fix
         int irisConfig = UIHelper.paperdoll || !ClientAPI.hasShaderPackMod() ? 0 : Configs.IRIS_COMPATIBILITY_FIX.value;
         doIrisEmissiveFix = (irisConfig >= 2 && ClientAPI.hasShaderPack()) || (avatar.renderMode != EntityRenderMode.RENDER && avatar.renderMode != EntityRenderMode.WORLD);
@@ -185,15 +199,22 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
 
             // push vertices to vertex consumer
             FiguraMod.pushProfiler("draw");
-            FiguraMod.pushProfiler("primary");
-            VERTEX_BUFFER.consume(true, bufferSource);
-            FiguraMod.popPushProfiler("secondary");
-            VERTEX_BUFFER.consume(false, bufferSource);
-            FiguraMod.popProfiler(2);
+            if (currentSubmitNodeCollector != null) {
+                FiguraSubmission submission = new FiguraSubmission(
+                    Collections.unmodifiableMap(orderEmissiveLast(vertexBuffer.primaryBuffers)),
+                    Collections.unmodifiableMap(orderEmissiveLast(vertexBuffer.secondaryBuffers)),
+                    List.copyOf(queuedRenderTasks), List.copyOf(queuedPivotBoxes), outlineColor
+                );
+                this.lastSubmission = submission;
+                FiguraSubmitUtils.submit(currentSubmitNodeCollector, submission);
+            } else if (currentVertexConsumerProvider != null) {
+                FiguraSubmitUtils.drawImmediate(currentVertexConsumerProvider, orderEmissiveLast(vertexBuffer.primaryBuffers));
+                FiguraSubmitUtils.drawImmediate(currentVertexConsumerProvider, orderEmissiveLast(vertexBuffer.secondaryBuffers));
 
-            if (bufferSource instanceof MultiBufferSource.BufferSource bs) {
-                bs.endLastBatch();
+                for (var qt : queuedRenderTasks)
+                    qt.task().render(qt.poseStack(), currentVertexConsumerProvider, qt.light(), qt.overlay());
             }
+            FiguraMod.popProfiler();
 
             // finish rendering
             checkEmpty();
@@ -240,7 +261,7 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
         FiguraMod.pushProfiler("predicate");
         Boolean thisPassedPredicate = currentFilterScheme.test(part.parentType, prevPredicate);
         if (thisPassedPredicate == null || (!custom.visible)) {
-            if (part.parentType.isRenderLayer)
+            if (part.parentType.isRenderLayer && currentFilterScheme == PartFilterScheme.MODEL)
                 part.savedCustomization = customizationStack.peek();
             FiguraMod.popProfiler(2);
             return true;
@@ -315,7 +336,7 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
                 FiguraVec3 pos = part.savedPartToWorldMat.apply(0d, 0d, 0d);
                 int block = l.getBrightness(LightLayer.BLOCK, pos.asBlockPos());
                 int sky = l.getBrightness(LightLayer.SKY, pos.asBlockPos());
-                customizationStack.peek().light = LightTexture.pack(block, sky);
+                customizationStack.peek().light = LightCoordsUtil.pack(block, sky);
             }
 
             if (custom.alpha != null)
@@ -332,7 +353,15 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
 
         // render this
         FiguraMod.popPushProfiler("pushVertices");
-        boolean breakRender = thisPassedPredicate && !part.pushVerticesImmediate(this, remainingComplexity);
+        FiguraModelPart previousPart = currentPart;
+        currentPart = part;
+        boolean breakRender;
+
+        try {
+            breakRender = thisPassedPredicate && !part.pushVerticesImmediate(this, remainingComplexity);
+        } finally {
+            currentPart = previousPart;
+        }
 
         // render extras
         FiguraMod.popPushProfiler("extras");
@@ -344,7 +373,7 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
             if (renderPivot || renderTasks || renderPivotParts) {
                 // fix light and overlay
                 PartCustomization parent = customizationStack.peek();
-                int light = parent.light != null ? parent.light : LightTexture.FULL_BRIGHT;
+                int light = parent.light != null ? parent.light : LightCoordsUtil.FULL_BRIGHT;
                 int overlay = parent.overlay != null ? parent.overlay : OverlayTexture.NO_OVERLAY;
 
                 // fix pivots
@@ -374,11 +403,24 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
                         if (neededComplexity > remainingComplexity[0])
                             break;
                         FiguraMod.pushProfiler(task.getName());
-                        task.render(customizationStack, bufferSource, light, overlay);
+                        var taskPose = task.prepare(customizationStack);
+
+                        if (task.requiresDirectSubmit()) {
+                            task.renderDirect(taskPose, currentSubmitNodeCollector, light, overlay);
+                        } else {
+                            queuedRenderTasks.add(new FiguraSubmission.QueuedRenderTask(task, taskPose, light, overlay));
+                        }
+
                         remainingComplexity[0] -= neededComplexity;
                         FiguraMod.popProfiler();
                     }
                     interceptRendersIntoFigura = true;
+                }
+
+                // render pivot parts
+                if (renderPivotParts && part.parentType.isPivot) {
+                    FiguraMod.popPushProfiler("savePivotParts");
+                    savePivotTransform(part.parentType, peek);
                 }
 
                 customizationStack.pop();
@@ -466,16 +508,12 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
         double boxSize = group ? 1 / 16d : 1 / 32d;
         boxSize /= Math.max(Math.cbrt(part.savedPartToWorldMat.det()), 0.02);
 
-        PoseStack stack = customization.copyIntoGlobalPoseStack();
+        PoseStack poseStack = customization.copyIntoNewPoseStack();
 
-        renderLineBox(stack.last(), bufferSource.getBuffer(RenderTypes.lines()),
+        queuedPivotBoxes.add(new FiguraSubmission.QueuedPivotBox(poseStack.last(),
                 -boxSize, -boxSize, -boxSize,
                 boxSize, boxSize, boxSize,
-                (float) color.x, (float) color.y, (float) color.z, 1f);
-
-        if (bufferSource instanceof MultiBufferSource.BufferSource bs) {
-            bs.endBatch(RenderTypes.lines());
-        }
+                (float) color.x, (float) color.y, (float) color.z, 1f));
     }
 
     public static void renderLineBox(PoseStack.Pose pose, VertexConsumer vertices, double x1, double y1, double z1, double x2, double y2, double z2, float r, float g, float b, float a) {
@@ -567,19 +605,6 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
             FiguraMod.popPushProfiler("worldMatrices");
             FiguraMat4 mat = partToWorldMatrices(custom);
             part.savedPartToWorldMat.set(mat);
-
-            // pivot parts
-            if (allowPivotParts && part.parentType.isPivot) {
-                FiguraMod.popPushProfiler("savePivotParts");
-                FiguraVec3 pivot = custom.getPivot().copy().add(custom.getOffsetPivot());
-                pivotOffsetter.setPos(pivot);
-                pivotOffsetter.recalculate();
-                customizationStack.push(pivotOffsetter);
-
-                savePivotTransform(part.parentType, customizationStack.peek());
-
-                customizationStack.pop();
-            }
         }
 
         // render children
@@ -636,7 +661,7 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
         // get render type
         if (id != null) {
             if (translucent) {
-                ret.renderType = RenderTypes.itemEntityTranslucentCull(id);
+                ret.renderType = RenderTypes.entityTranslucentCull(id);
                 return ret;
             }
             if (glowing) {
@@ -659,7 +684,66 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
             ret.renderType = types.get(id);
         }
 
+        boolean skullFilter = currentFilterScheme == PartFilterScheme.SKULL;
+        boolean scoped = WorldRenderContext.isWorldEntityPass() || WorldRenderContext.isSkullBlockRender() || skullFilter;
+
+        if (scoped && id != null && types != null) {
+            RenderType variant = null;
+
+            if (AvatarPartRenderTypes.isFullbright(customization))
+                variant = AvatarPartRenderTypes.get(types, id);
+            else if (isSingleFace(currentPart))
+                variant = AvatarPartRenderTypes.getFlat(types, id);
+
+            if (variant != null)
+                ret.renderType = variant;
+        }
+
         return ret;
+    }
+
+    private static LinkedHashMap<RenderType, List<Consumer<VertexConsumer>>> orderEmissiveLast(
+        Map<RenderType, List<Consumer<VertexConsumer>>> buffers
+    ) {
+        LinkedHashMap<RenderType, List<Consumer<VertexConsumer>>> normal = new LinkedHashMap<>();
+        LinkedHashMap<RenderType, List<Consumer<VertexConsumer>>> emissive = new LinkedHashMap<>();
+
+        for (var entry : buffers.entrySet()) {
+            if (isEmissive(entry.getKey()))
+                emissive.put(entry.getKey(), entry.getValue());
+            else
+                normal.put(entry.getKey(), entry.getValue());
+        }
+        
+        normal.putAll(emissive);
+        return normal;
+    }
+
+    private static boolean isEmissive(RenderType type) {
+        // Our own fullbright variants also carry EMISSIVE (they are unlit), but they
+        // are not glow overlays; exclude them by identity, not by name.
+        if (type == null || AvatarPartRenderTypes.isVariant(type))
+            return false;
+
+        return RenderPipelineUtils.isEmissive(type.pipeline());
+    }
+
+    private static boolean isSingleFace(FiguraModelPart part) {
+        if (part == null || part.facesByTexture == null)
+            return false;
+
+        int faces = 0;
+        for (int count : part.facesByTexture) {
+            if (count <= 0)
+                continue;
+
+            faces += count;
+
+            if (faces > 1)
+                return false;
+        }
+
+        return faces == 1;
     }
 
     private static final FiguraVec4 pos = FiguraVec4.of();
@@ -672,14 +756,15 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
         uvFixer.set(textureSet.getWidth(), textureSet.getHeight(), 1); // Dividing by this makes uv 0 to 1
 
         int overlay = customization.overlay;
-        int light = vertexData.fullBright ? LightTexture.FULL_BRIGHT : customization.light;
+        int light = vertexData.fullBright ? LightCoordsUtil.FULL_BRIGHT : customization.light;
 
-        VERTEX_BUFFER.getBufferFor(vertexData.renderType, vertexData.primary, vertexConsumer -> {
+        vertexBuffer.getBufferFor(vertexData.renderType, vertexData.primary, vertexConsumer -> {
             for (int i = 0; i < vertCount; i++) {
                 Vertex vertex = vertices.get(i);
 
                 pos.set(vertex.x, vertex.y, vertex.z, 1);
                 pos.transform(customization.positionMatrix);
+
                 pos.add(pos.normalized().scale(vertexData.vertexOffset));
                 normal.set(vertex.nx, vertex.ny, vertex.nz);
                 normal.transform(customization.normalMatrix);
@@ -715,24 +800,6 @@ public class ImmediateFiguraRenderer extends FiguraRenderer {
             HashMap<RenderType, List<Consumer<VertexConsumer>>> buffer = primary ? primaryBuffers : secondaryBuffers;
             List<Consumer<VertexConsumer>> list = buffer.computeIfAbsent(renderType, renderType1 -> new ArrayList<>());
             list.add(consumer);
-        }
-
-        public void consume(boolean primary, MultiBufferSource bufferSource) {
-            HashMap<RenderType, List<Consumer<VertexConsumer>>> map = primary ? primaryBuffers : secondaryBuffers;
-            for (Map.Entry<RenderType, List<Consumer<VertexConsumer>>> entry : map.entrySet()) {
-                RenderType renderType = entry.getKey();
-                VertexConsumer vertexConsumer = bufferSource.getBuffer(renderType);
-                List<Consumer<VertexConsumer>> consumers = entry.getValue();
-                for (Consumer<VertexConsumer> consumer : consumers)
-                    consumer.accept(vertexConsumer);
-
-                if (bufferSource instanceof MultiBufferSource.BufferSource bs) {
-                    if (renderType == RenderTypes.lines() || renderType == RenderTypes.linesTranslucent() || renderType == FiguraRenderTypes.FiguraRenderType.SOLID) {
-                        bs.endBatch(renderType);
-                    }
-                }
-            }
-            map.clear();
         }
     }
 }

@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.util.Util;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.apache.commons.codec.binary.Base64;
@@ -32,7 +32,7 @@ public class AvatarWizard {
     private static byte[] iconTexture;
 
     private static final BiFunction<ResourceManager, String, String> GET_TEXTURE_DATA = (manager, path) -> {
-        byte[] bytes = ResourceUtils.getResource(manager, new FiguraIdentifier(path));
+        byte[] bytes = ResourceUtils.getResource(manager, FiguraIdentifier.of(path));
         return bytes != null ? Base64.encodeBase64String(bytes) : "";
     };
 
@@ -40,7 +40,7 @@ public class AvatarWizard {
         playerTexture = GET_TEXTURE_DATA.apply(manager, "textures/avatar_wizard/texture.png");
         playerTextureSlim = GET_TEXTURE_DATA.apply(manager, "textures/avatar_wizard/texture_slim.png");
         capeTexture = GET_TEXTURE_DATA.apply(manager, "textures/avatar_wizard/cape.png");
-        iconTexture = ResourceUtils.getResource(manager, new FiguraIdentifier("textures/avatar_wizard/icon.png"));
+        iconTexture = ResourceUtils.getResource(manager, FiguraIdentifier.of("textures/avatar_wizard/icon.png"));
     });
 
     private final HashMap<WizardEntry, Object> map = new HashMap<>();
@@ -119,7 +119,7 @@ public class AvatarWizard {
                 .write("avatar.png", iconTexture);
 
         //open file manager
-        Util.getPlatform().openUri(folder.toUri());
+        Blaze3D.openUri(folder.toUri());
     }
 
     private byte[] buildMetadata(String name) {

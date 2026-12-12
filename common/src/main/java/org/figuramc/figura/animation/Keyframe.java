@@ -162,7 +162,6 @@ public class Keyframe implements Comparable<Keyframe> {
         ));
         return v.todouble(1);
     }
-
     private double evalCompile(KeyframeValue[] cache, String[] code, int idx, float delta) {
         try {
             if (cache[idx] != null) return evaluate(cache[idx], delta);
@@ -188,24 +187,16 @@ public class Keyframe implements Comparable<Keyframe> {
     private String generateChunkName(int idx) {
         StringBuilder b = new StringBuilder();
         // note: scripts rely on the animation name followed by "keyframe" being at the start
-        b.append(animation.getName())
-                .append(" keyframe (part '");
+        b.append(animation.getName()).append(" keyframe (part '");
         b.append(part.name);
         b.append("', time ").append(time).append("s, ");
         b.append(channel.name()).append(" ");
+
         switch (idx) {
-            case 0:
-                b.append("X");
-                break;
-            case 1:
-                b.append("Y");
-                break;
-            case 2:
-                b.append("Z");
-                break;
-            default:
-                b.append("?");
-                break;
+            case 0: b.append("X"); break;
+            case 1: b.append("Y"); break;
+            case 2: b.append("Z"); break;
+            default: b.append("?"); break;
         }
         b.append(")");
         return b.toString();

@@ -15,7 +15,7 @@ abstract class ClientCommandSourceMixinNeoForge implements FiguraClientCommandSo
     @Override
     public void figura$sendFeedback(Component message) {
         Minecraft.getInstance().gui.getChat().addMessage(message);
-        Minecraft.getInstance().getNarrator().saySystemNow(message);
+        Minecraft.getInstance().getNarrator().sayNow(message);
     }
 
     @Override

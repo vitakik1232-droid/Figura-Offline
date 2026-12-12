@@ -1,6 +1,7 @@
 package org.figuramc.figura.gui.widgets;
 
-import net.minecraft.client.gui.GuiGraphics;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -13,7 +14,7 @@ public class SliderWidget extends ScrollBarWidget {
 
     // -- fields -- // 
 
-    public static final Identifier SLIDER_TEXTURE = new FiguraIdentifier("textures/gui/slider.png");
+    public static final Identifier SLIDER_TEXTURE = FiguraIdentifier.of("textures/gui/slider.png");
 
     protected final int headHeight = 11;
     protected final int headWidth = 11;
@@ -47,8 +48,14 @@ public class SliderWidget extends ScrollBarWidget {
         if (!this.isActive()) return false;
 
         int keyCode = keyEvent.key();
-        if (keyCode > 261 && keyCode < 266) {
-            scroll(stepSize * (keyCode % 2 == 0 ? 1 : -1) * Math.max(keyEvent.modifiers() * 10, 1) * (getWidth() - headWidth + 2d));
+        int direction = switch (keyCode) {
+            case InputConstants.KEY_RIGHT, InputConstants.KEY_DOWN -> 1;
+            case InputConstants.KEY_LEFT, InputConstants.KEY_UP -> -1;
+            default -> 0;
+        };
+
+        if (direction != 0) {
+            scroll(stepSize * direction * Math.max(keyEvent.modifiers() * 10, 1) * (getWidth() - headWidth + 2d));
             return true;
         }
 
@@ -78,7 +85,7 @@ public class SliderWidget extends ScrollBarWidget {
     }
 
     @Override
-    public void renderWidget(GuiGraphics gui, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
         // set hovered
         this.isHovered = this.isMouseOver(mouseX, mouseY);
 

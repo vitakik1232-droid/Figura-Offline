@@ -169,11 +169,11 @@ public class BlockbenchCommonTypes {
     }
 
     public static ListTag vecToList(FiguraVec3 vector) {
-        return floatArrToList(new float[]{(float) vector.x, (float) vector.y, (float) vector.z});
+        return floatArrToList(new float[]{(float)vector.x, (float)vector.y, (float)vector.z});
     }
 
     public static ListTag vecToList(FiguraVec4 vector) {
-        return floatArrToList(new float[]{(float) vector.x, (float) vector.y, (float) vector.z, (float) vector.w});
+        return floatArrToList(new float[]{(float)vector.x, (float)vector.y, (float)vector.z, (float)vector.w});
     }
 
     public static float parseFloatOr(@Nullable String floatLike, float fallback) {
@@ -520,7 +520,6 @@ public class BlockbenchCommonTypes {
         public static final FiguraVec3 v5_POS_TRANS = FiguraVec3.of(-1, 1, 1);
 
         private static final FiguraVec3 DO_NOTHING = FiguraVec3.of(1, 1, 1);
-
         // so it turns out (double)0.1f != 0.1; it's actually 0.10000000149011612
         // so that's what we need to check against; we're taking a float and shoving it into a double and back
         private static final FiguraVec3 LEFT_TIMING = FiguraVec3.of(-0.1f, -0.1f, -0.1f);
@@ -561,7 +560,6 @@ public class BlockbenchCommonTypes {
                     CompoundTag kfTag = new CompoundTag();
                     kfTag.putFloat("time", kf3.time);
                     kfTag.putString("int", kf3.interpolation != null ? kf3.interpolation : "linear");
-                    Keyframe.Keyframe3.Data pre = kf3.data_points[0];
 
                     FiguraVec3 trans;
                     boolean transX = isV5 && (kf3.channel.equals("rotation") || kf3.channel.equals("position"));
@@ -572,6 +570,7 @@ public class BlockbenchCommonTypes {
                         default -> trans = DO_NOTHING;
                     }
 
+                    Keyframe.Keyframe3.Data pre = kf3.data_points[0];
                     kfTag.put("pre", pre.toNBT(kf3.channel, transX, transY));
                     if (kf3.data_points.length > 1) {
                         Keyframe.Keyframe3.Data post = kf3.data_points[1];
@@ -664,10 +663,12 @@ public class BlockbenchCommonTypes {
                             tag.add(StringTag.valueOf(BlockbenchV5Model.negateLua(String.valueOf(x))));
                         else
                             tag.add(StringTag.valueOf(String.valueOf(x)));
+
                         if (invY)
                             tag.add(StringTag.valueOf(BlockbenchV5Model.negateLua(String.valueOf(y))));
                         else
                             tag.add(StringTag.valueOf(String.valueOf(y)));
+
                         tag.add(StringTag.valueOf(String.valueOf(z)));
                     }
 

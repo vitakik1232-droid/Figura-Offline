@@ -1,13 +1,13 @@
 package org.figuramc.figura.gui.widgets;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -19,7 +19,7 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
 
     // -- fields -- // 
 
-    public static final Identifier SCROLLBAR_TEXTURE = new FiguraIdentifier("textures/gui/scrollbar.png");
+    public static final Identifier SCROLLBAR_TEXTURE = FiguraIdentifier.of("textures/gui/scrollbar.png");
 
     protected final int headHeight = 20;
     protected final int headWidth = 10;
@@ -49,7 +49,7 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
         if (!this.isActive() || !this.isHoveredOrFocused() || !this.isMouseOver(mouseButtonEvent.x(), mouseButtonEvent.y()))
             return false;
 
-        if (mouseButtonEvent.button() == 0) {
+        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             double mouseX = mouseButtonEvent.x();
             double mouseY = mouseButtonEvent.y();
             // jump to pos when not clicking on head
@@ -70,7 +70,7 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent mouseButtonEvent) {
-        if (mouseButtonEvent.button() == 0 && isScrolling) {
+        if (mouseButtonEvent.button() == InputConstants.MOUSE_BUTTON_LEFT && isScrolling) {
             isScrolling = false;
             return true;
         }
@@ -149,7 +149,7 @@ public class ScrollBarWidget extends AbstractWidget implements FiguraWidget {
     }
 
     @Override
-    public void renderWidget(GuiGraphics gui, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
         if (!isVisible())
             return;
 

@@ -1,7 +1,6 @@
 package org.figuramc.figura.avatar;
 
 import com.mojang.blaze3d.audio.SoundBuffer;
-import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -9,12 +8,11 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -29,6 +27,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.figuramc.figura.FiguraMod;
@@ -37,7 +36,6 @@ import org.figuramc.figura.animation.AnimationPlayer;
 import org.figuramc.figura.backend2.NetworkStuff;
 import org.figuramc.figura.config.Configs;
 import org.figuramc.figura.ducks.FiguraEntityRenderStateExtension;
-import org.figuramc.figura.ducks.NodeCollectorExtension;
 import org.figuramc.figura.gui.FiguraPortraitRenderState;
 import org.figuramc.figura.lua.FiguraLuaPrinter;
 import org.figuramc.figura.lua.FiguraLuaRuntime;
@@ -56,23 +54,17 @@ import org.figuramc.figura.lua.api.world.WorldAPI;
 import org.figuramc.figura.math.matrix.FiguraMat3;
 import org.figuramc.figura.math.matrix.FiguraMat4;
 import org.figuramc.figura.math.vector.FiguraVec3;
-import org.figuramc.figura.mixin.gui.GuiGraphicsAccessor;
+import org.figuramc.figura.mixin.gui.GuiGraphicsExtractorAccessor;
 import org.figuramc.figura.model.FiguraModelPart;
+import org.figuramc.figura.model.FiguraVertexConsumerProvider;
 import org.figuramc.figura.model.ParentType;
 import org.figuramc.figura.model.PartCustomization;
-import org.figuramc.figura.model.rendering.FiguraRenderer;
-import org.figuramc.figura.model.rendering.EntityRenderMode;
-import org.figuramc.figura.model.rendering.ImmediateFiguraRenderer;
-import org.figuramc.figura.model.rendering.PartFilterScheme;
+import org.figuramc.figura.model.rendering.*;
 import org.figuramc.figura.model.rendering.texture.FiguraTexture;
 import org.figuramc.figura.permissions.PermissionManager;
 import org.figuramc.figura.permissions.PermissionPack;
 import org.figuramc.figura.permissions.Permissions;
-import org.figuramc.figura.utils.ColorUtils;
-import org.figuramc.figura.utils.EntityUtils;
-import org.figuramc.figura.utils.PathUtils;
-import org.figuramc.figura.utils.RefilledNumber;
-import org.figuramc.figura.utils.Version;
+import org.figuramc.figura.utils.*;
 import org.figuramc.figura.utils.ui.UIHelper;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2fStack;
@@ -88,6 +80,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
@@ -131,6 +124,7 @@ public class Avatar {
     public final PermissionPack.PlayerPermissionPack permissions;
 
     public final Map<String, SoundBuffer> customSounds = new HashMap<>();
+    private final Map<String, byte[]> customSoundData = new ConcurrentHashMap<>();
     public final Map<Integer, Animation> animations = new HashMap<>();
 
     // runtime status
@@ -150,8 +144,8 @@ public class Avatar {
     private Avatar(UUID owner, EntityType<?> type, String name) {
         this.owner = owner;
         this.entityType = type;
-        this.isHost = type == EntityType.PLAYER && FiguraMod.isLocal(owner);
-        this.permissions = type == EntityType.PLAYER ? PermissionManager.get(owner) : PermissionManager.getMobPermissions(owner);
+        this.isHost = type == EntityTypes.PLAYER && FiguraMod.isLocal(owner);
+        this.permissions = type == EntityTypes.PLAYER ? PermissionManager.get(owner) : PermissionManager.getMobPermissions(owner);
         this.complexity = new Instructions(permissions.get(Permissions.COMPLEXITY));
         this.init = new Instructions(permissions.get(Permissions.INIT_INST));
         this.render = new Instructions(permissions.get(Permissions.RENDER_INST));
@@ -171,7 +165,7 @@ public class Avatar {
     }
 
     public Avatar(UUID owner) {
-        this(owner, EntityType.PLAYER, EntityUtils.getNameForUUID(owner));
+        this(owner, EntityTypes.PLAYER, EntityUtils.getNameForUUID(owner));
     }
 
     public Avatar(Entity entity) {
@@ -434,7 +428,6 @@ public class Avatar {
             return false;
         }
         Varargs result = run("ITEM_RENDER", render, item, mode, pos, rot, scale, leftHanded);
-        NodeCollectorExtension extension = (NodeCollectorExtension) nodeCollector;
 
         if(result == null)
             return false;
@@ -450,15 +443,50 @@ public class Avatar {
                 boolean renderedPart = figuraItemRendered(modelPart);
                 rendered |= renderedPart;
                 if (renderedPart) {
-                    extension.submitFiguraModel(this, null, (avatar, entity, bufferSource) -> {
-                        renderItem(copy, bufferSource, modelPart, light, overlay);
-                        return null;
-                    });
+                    copy.pushPose();
+                    if ("GUI".equals(mode))
+                        fitItemIntoSlot(copy, modelPart);
+
+                    renderItem(copy, nodeCollector, modelPart, light, overlay); // синхронно, без буфера
+                    copy.popPose();
                 }
             }
 
         }
         return rendered;
+    }
+
+    private static void fitItemIntoSlot(PoseStack stack, FiguraModelPart part) {
+        float[] b = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+        collectItemBounds(part, b);
+        if (b[0] > b[3])
+            return; // no geometry
+
+        float dx = b[3] - b[0], dy = b[4] - b[1];
+        boolean tilt = dy >= dx * 1.5f;
+        float extent = tilt ? (dx + dy) * 0.70710678f : Math.max(dx, dy);
+
+        if (!tilt && extent <= 16f)
+            return;
+
+        float s = tilt ? Math.min(1f, 15f / extent) : 14f / extent;
+        if (tilt)
+            stack.rotateDegrees(Axis.ZP, -45f);
+
+        stack.scale(s, s, s);
+        stack.translate(-(b[0] + b[3]) / 32f, -(b[1] + b[4]) / 32f, -(b[2] + b[5]) / 32f);
+    }
+
+    private static void collectItemBounds(FiguraModelPart part, float[] b) {
+        for (List<Vertex> list : part.vertices.values()) {
+            for (Vertex v : list) {
+                b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.min(b[2], v.z);
+                b[3] = Math.max(b[3], v.x); b[4] = Math.max(b[4], v.y); b[5] = Math.max(b[5], v.z);
+            }
+        }
+
+        for (FiguraModelPart child : part.children)
+            collectItemBounds(child, b);
     }
 
     public boolean playSoundEvent(String id, FiguraVec3 pos, float vol, float pitch, boolean loop, String category, String file) {
@@ -540,7 +568,7 @@ public class Avatar {
         complexity.remaining = prev;
     }
 
-    public void render(Entity entity, float yaw, float delta, float alpha, PoseStack stack, MultiBufferSource bufferSource, int light, int overlay, EntityModel<?> entityModel, PartFilterScheme filter, boolean translucent, boolean glowing) {
+    public void render(Entity entity, float yaw, float delta, float alpha, PoseStack stack, SubmitNodeCollector collector, int light, int overlay, EntityModel<?> entityModel, PartFilterScheme filter, boolean translucent, boolean glowing, int outlineColor) {
         if (renderer == null || !loaded)
             return;
 
@@ -549,15 +577,15 @@ public class Avatar {
         renderer.entity = entity;
 
         renderer.setupRenderer(
-                filter, bufferSource, stack,
-                delta, light, alpha, overlay,
-                translucent, glowing
+            filter, collector, stack,
+            delta, light, alpha, overlay,
+            translucent, glowing, outlineColor
         );
 
         render();
     }
 
-    public synchronized void worldRender(Entity entity, double camX, double camY, double camZ, PoseStack stack, MultiBufferSource bufferSource, int lightFallback, float tickDelta, EntityRenderMode mode) {
+    public synchronized void worldRender(Entity entity, double camX, double camY, double camZ, PoseStack stack, SubmitNodeCollector collector, int lightFallback, float tickDelta, EntityRenderMode mode, int outlineColor) {
         if (renderer == null || !loaded)
             return;
 
@@ -570,10 +598,10 @@ public class Avatar {
         renderer.entity = entity;
 
         renderer.setupRenderer(
-                PartFilterScheme.WORLD, bufferSource, stack,
-                tickDelta, lightFallback, 1f, OverlayTexture.NO_OVERLAY,
-                false, false,
-                camX, camY, camZ
+            PartFilterScheme.WORLD, collector, stack,
+            tickDelta, lightFallback, 1f, OverlayTexture.NO_OVERLAY,
+            false, false, outlineColor,
+            camX, camY, camZ
         );
 
         complexity.use(renderer.renderSpecialParts());
@@ -582,7 +610,7 @@ public class Avatar {
         renderer.updateLight = false;
     }
 
-    public void capeRender(Entity entity, MultiBufferSource bufferSource, PoseStack stack, int light, float tickDelta, ModelPart cloak) {
+    public void capeRender(Entity entity, PoseStack stack, SubmitNodeCollector collector, int light, float tickDelta, ModelPart cloak) {
         if (renderer == null || !loaded)
             return;
 
@@ -594,9 +622,9 @@ public class Avatar {
         renderer.entity = entity;
 
         renderer.setupRenderer(
-                PartFilterScheme.CAPE, bufferSource, stack,
-                tickDelta, light, 1f, OverlayTexture.NO_OVERLAY,
-                renderer.translucent, renderer.glowing
+            PartFilterScheme.CAPE, collector, stack,
+            tickDelta, light, 1f, OverlayTexture.NO_OVERLAY,
+            renderer.translucent, renderer.glowing, 0
         );
 
         render();
@@ -604,7 +632,7 @@ public class Avatar {
         FiguraMod.popProfiler(3);
     }
 
-    public void elytraRender(Entity entity, MultiBufferSource bufferSource, PoseStack stack, int light, float tickDelta, EntityModel<?> model) {
+    public void elytraRender(Entity entity, PoseStack stack, SubmitNodeCollector collector, int light, float tickDelta, EntityModel<?> model) {
         if (renderer == null || !loaded)
             return;
 
@@ -615,9 +643,9 @@ public class Avatar {
         renderer.entity = entity;
 
         renderer.setupRenderer(
-                PartFilterScheme.LEFT_ELYTRA, bufferSource, stack,
-                tickDelta, light, 1f, OverlayTexture.NO_OVERLAY,
-                renderer.translucent, renderer.glowing
+            PartFilterScheme.LEFT_ELYTRA, collector, stack,
+            tickDelta, light, 1f, OverlayTexture.NO_OVERLAY,
+            renderer.translucent, renderer.glowing, 0
         );
 
         // left
@@ -634,7 +662,7 @@ public class Avatar {
         FiguraMod.popProfiler(4);
     }
 
-    public void firstPersonWorldRender(Entity watcher, MultiBufferSource bufferSource, PoseStack matrices, Camera camera, float tickDelta) {
+    public void firstPersonWorldRender(Entity watcher, PoseStack matrices, SubmitNodeCollector collector, Camera camera, float tickDelta) {
         if (renderer == null || !loaded)
             return;
 
@@ -645,12 +673,12 @@ public class Avatar {
         int light = Minecraft.getInstance().getEntityRenderDispatcher().getPackedLightCoords(watcher, tickDelta);
         Vec3 camPos = camera.position();
 
-        worldRender(watcher, camPos.x, camPos.y, camPos.z, matrices, bufferSource, light, tickDelta, EntityRenderMode.FIRST_PERSON_WORLD);
+        worldRender(watcher, camPos.x, camPos.y, camPos.z, matrices, collector, light, tickDelta, EntityRenderMode.FIRST_PERSON_WORLD, 0);
 
         FiguraMod.popProfiler(3);
     }
 
-    public void firstPersonRender(PoseStack stack, MultiBufferSource bufferSource, Player player, PlayerModel playerModel, ModelPart arm, int light, float tickDelta) {
+    public void firstPersonRender(PoseStack stack, SubmitNodeCollector collector, Player player, PlayerModel playerModel, ModelPart arm, int light, float tickDelta) {
         if (renderer == null || !loaded)
             return;
 
@@ -669,11 +697,11 @@ public class Avatar {
 
         stack.pushPose();
         if (!config) {
-            stack.mulPose(Axis.ZP.rotation(arm.zRot));
-            stack.mulPose(Axis.YP.rotation(arm.yRot));
-            stack.mulPose(Axis.XP.rotation(arm.xRot));
+            stack.rotateDegrees(Axis.ZP, arm.zRot);
+            stack.rotateDegrees(Axis.YP, arm.yRot);
+            stack.rotateDegrees(Axis.XP, arm.xRot);
         }
-        render(player, 0f, tickDelta, 1f, stack, bufferSource, light, OverlayTexture.NO_OVERLAY, playerModel, filter, false, false);
+        render(player, 0f, tickDelta, 1f, stack, collector, light, OverlayTexture.NO_OVERLAY, playerModel, filter, false, false, 0);
         stack.popPose();
 
         renderer.allowHiddenTransforms = true;
@@ -682,7 +710,7 @@ public class Avatar {
         FiguraMod.popProfiler(4);
     }
 
-    public void hudRender(PoseStack stack, MultiBufferSource bufferSource, Entity entity, float tickDelta) {
+    public void hudRender(PoseStack stack, SubmitNodeCollector collector, Entity entity, float tickDelta) {
         if (renderer == null || !loaded)
             return;
 
@@ -693,61 +721,86 @@ public class Avatar {
         stack.last().pose().scale(16, 16, -16);
         stack.last().normal().scale(1, 1, -1);
 
-        Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_FLAT);
-        GlStateManager._disableDepthTest();
+        Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ITEMS_FLAT);
 
         renderer.entity = entity;
 
         renderer.setupRenderer(
-                PartFilterScheme.HUD, bufferSource, stack,
-                tickDelta, LightTexture.FULL_BRIGHT, 1f, OverlayTexture.NO_OVERLAY,
-                false, false
+            PartFilterScheme.HUD, collector, stack,
+            tickDelta, LightCoordsUtil.FULL_BRIGHT, 1f, OverlayTexture.NO_OVERLAY,
+            false, false, 0
         );
 
-        if (renderer.renderSpecialParts() > 0)
-            ((MultiBufferSource.BufferSource) renderer.bufferSource).endBatch();
+        renderer.renderSpecialParts();
 
-        GlStateManager._enableDepthTest();
-        Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
+        Minecraft.getInstance().gameRenderer.lighting().setupFor(Lighting.Entry.ITEMS_3D);
         stack.popPose();
 
         FiguraMod.popProfiler(2);
     }
 
-    public boolean skullRender(PoseStack stack, MultiBufferSource bufferSource, int light, Direction direction, float yaw) {
+    public boolean skullRender(PoseStack stack, FiguraVertexConsumerProvider bufferProvider, int light, Direction direction, float yaw) {
         if (renderer == null || !loaded || !renderer.interceptRendersIntoFigura)
             return false;
 
         stack.pushPose();
 
+        /*
         if (direction == null)
             stack.translate(0.5d, 0d, 0.5d);
         else
             stack.translate((0.5d - direction.getStepX() * 0.25d), 0.25d, (0.5d - direction.getStepZ() * 0.25d));
 
         stack.scale(-1f, -1f, 1f);
-        stack.mulPose(Axis.YP.rotationDegrees(yaw));
+        */
+
+        stack.rotateDegrees(Axis.YP, yaw);
 
         renderer.allowPivotParts = false;
 
         renderer.setupRenderer(
-                PartFilterScheme.SKULL, bufferSource, stack,
-                1f, light, 1f, OverlayTexture.NO_OVERLAY,
-                false, false
+            PartFilterScheme.SKULL, bufferProvider, stack,
+            1f, light, 1f, OverlayTexture.NO_OVERLAY,
+            false, false
         );
 
         int comp = renderer.renderSpecialParts();
         complexity.use(comp);
 
         // head
-        boolean bool = comp > 0 || headRender(stack, bufferSource, light, true);
+        boolean bool = comp > 0 || headRender(stack, bufferProvider, light, true);
 
         renderer.allowPivotParts = true;
         stack.popPose();
         return bool;
     }
 
-    public boolean headRender(PoseStack stack, MultiBufferSource bufferSource, int light, boolean useComplexity) {
+    public boolean skullRender(PoseStack stack, SubmitNodeCollector submitNodeCollector, int light, Direction direction, float yaw) {
+        if (renderer == null || !loaded || !renderer.interceptRendersIntoFigura)
+            return false;
+
+        stack.pushPose();
+        stack.rotateDegrees(Axis.YP, yaw);
+
+        renderer.allowPivotParts = false;
+
+        renderer.setupRenderer(
+                PartFilterScheme.SKULL, submitNodeCollector, stack,
+                1f, light, 1f, OverlayTexture.NO_OVERLAY,
+                false, false, 0
+        );
+
+        int comp = renderer.renderSpecialParts();
+        complexity.use(comp);
+
+        boolean bool = comp > 0 || headRender(stack, submitNodeCollector, light, true);
+
+        renderer.allowPivotParts = true;
+        stack.popPose();
+        return bool;
+    }
+
+    public boolean headRender(PoseStack stack, FiguraVertexConsumerProvider bufferProvider, int light, boolean useComplexity) {
         if (renderer == null || !loaded)
             return false;
 
@@ -755,9 +808,9 @@ public class Avatar {
 
         // pre render
         renderer.setupRenderer(
-                PartFilterScheme.HEAD, bufferSource, stack,
-                1f, light, 1f, OverlayTexture.NO_OVERLAY,
-                false, false
+            PartFilterScheme.HEAD, bufferProvider, stack,
+            1f, light, 1f, OverlayTexture.NO_OVERLAY,
+            false, false
         );
 
         renderer.allowHiddenTransforms = false;
@@ -777,7 +830,30 @@ public class Avatar {
         return comp > 0 && luaRuntime != null && !luaRuntime.vanilla_model.HEAD.checkVisible();
     }
 
-    public boolean submitPortraitDraw(GuiGraphics gui, Identifier fallback, int x, int y, int size, float modelScale, boolean upsideDown) {
+    public boolean headRender(PoseStack stack, SubmitNodeCollector collector, int light, boolean useComplexity) {
+        if (renderer == null || !loaded) return false;
+        boolean oldMat = renderer.allowMatrixUpdate;
+
+        renderer.setupRenderer(
+            PartFilterScheme.HEAD, collector, stack,
+            1f, light, 1f, OverlayTexture.NO_OVERLAY,
+            false, false, 0
+        );
+        renderer.allowHiddenTransforms = false;
+        renderer.allowMatrixUpdate = false;
+        renderer.ignoreVanillaVisibility = true;
+
+        int comp = renderer.render();
+        if (useComplexity) complexity.use(comp);
+
+        renderer.allowMatrixUpdate = oldMat;
+        renderer.allowHiddenTransforms = true;
+        renderer.ignoreVanillaVisibility = false;
+
+        return comp > 0 && luaRuntime != null && !luaRuntime.vanilla_model.HEAD.checkVisible();
+    }
+
+    public boolean submitPortraitDraw(GuiGraphicsExtractor gui, Identifier fallback, int x, int y, int size, float modelScale, boolean upsideDown) {
         if (!Configs.AVATAR_PORTRAIT.value || renderer == null || !loaded)
             return false;
 
@@ -806,9 +882,10 @@ public class Avatar {
         pose.translate((float)(4d / 16d), (float) (upsideDown ? 0 : (8d / 16d)));
 
 
-        FiguraPortraitRenderState state = new FiguraPortraitRenderState(this, fallback, modelScale, upsideDown, x1, y1, x2, y2, size, ((GuiGraphicsAccessor)gui).figura$getScissorStack().peek());
+        var accessor = (GuiGraphicsExtractorAccessor)gui;
+        FiguraPortraitRenderState state = new FiguraPortraitRenderState(this, fallback, modelScale, upsideDown, x1, y1, x2, y2, size, accessor.figura$getScissorStack().peek());
         gui.fill(x1, y1, x2, y2, -1);
-        ((GuiGraphicsAccessor)gui).figura$getRenderState().submitPicturesInPictureState(state);
+        accessor.figura$getRenderState().addPicturesInPictureState(state);
         gui.pose().popMatrix();
 
         gui.disableScissor();
@@ -817,7 +894,7 @@ public class Avatar {
         return true;
     }
 
-    public boolean renderHeadForPortrait(MultiBufferSource.BufferSource buffer, PoseStack stack, int light, float modelScale, boolean upsideDown) {
+    public boolean renderHeadForPortrait(SubmitNodeCollector submitNodeCollector, PoseStack stack, int light, float modelScale, boolean upsideDown) {
         stack.pushPose();
         stack.scale(2, 2, 2); // i have no clue why it's exactly 2x smaller than it should be
         //stack.scale(modelScale, modelScale * (upsideDown ? 1 : -1), modelScale);
@@ -827,18 +904,17 @@ public class Avatar {
         UIHelper.dollScale = 16f;
 
         renderer.setupRenderer(
-                PartFilterScheme.PORTRAIT, buffer, stack,
-                1f, light, 1f, OverlayTexture.NO_OVERLAY,
-                false, false
+            PartFilterScheme.PORTRAIT, submitNodeCollector, stack,
+            1f, light, 1f, OverlayTexture.NO_OVERLAY,
+            false, false, 0
         );
 
         // render
         int comp = renderer.renderSpecialParts();
-        boolean ret = comp > 0 || headRender(stack, buffer, light, false);
+        boolean ret = comp > 0 || headRender(stack, submitNodeCollector, light, false);
 
         // after render
         stack.popPose();
-        buffer.endBatch();
         UIHelper.paperdoll = false;
 
         renderer.allowPivotParts = true;
@@ -847,7 +923,7 @@ public class Avatar {
         return ret;
     }
 
-    public boolean renderArrow(PoseStack stack, MultiBufferSource bufferSource, float delta, int light) {
+    public boolean renderArrow(PoseStack stack, SubmitNodeCollector collector, float delta, int light, int outlineColor) {
         if (renderer == null || !loaded)
             return false;
 
@@ -855,12 +931,12 @@ public class Avatar {
         Quaternionf quaternionf = Axis.XP.rotationDegrees(135f);
         Quaternionf quaternionf2 = Axis.YP.rotationDegrees(-90f);
         quaternionf.mul(quaternionf2);
-        stack.mulPose(quaternionf);
+        stack.rotate(quaternionf);
 
         renderer.setupRenderer(
-                PartFilterScheme.ARROW, bufferSource, stack,
-                delta, light, 1f, OverlayTexture.NO_OVERLAY,
-                false, false
+            PartFilterScheme.ARROW, collector, stack,
+            delta, light, 1f, OverlayTexture.NO_OVERLAY,
+            false, false, outlineColor
         );
 
         int comp = renderer.renderSpecialParts();
@@ -869,7 +945,7 @@ public class Avatar {
         return comp > 0;
     }
 
-    public boolean renderTrident(PoseStack stack, MultiBufferSource bufferSource, float delta, int light) {
+    public boolean renderTrident(PoseStack stack, SubmitNodeCollector collector, float delta, int light, int outlineColor) {
         if (renderer == null || !loaded)
             return false;
 
@@ -877,12 +953,12 @@ public class Avatar {
         Quaternionf quaternionf = Axis.ZP.rotationDegrees(90f);
         Quaternionf quaternionf2 = Axis.YP.rotationDegrees(90f);
         quaternionf.mul(quaternionf2);
-        stack.mulPose(quaternionf);
+        stack.rotate(quaternionf);
 
         renderer.setupRenderer(
-                PartFilterScheme.TRIDENT, bufferSource, stack,
-                delta, light, 1f, OverlayTexture.NO_OVERLAY,
-                false, false
+            PartFilterScheme.TRIDENT, collector, stack,
+            delta, light, 1f, OverlayTexture.NO_OVERLAY,
+            false, false, outlineColor
         );
 
         int comp = renderer.renderSpecialParts();
@@ -895,17 +971,17 @@ public class Avatar {
         return renderer != null && loaded && modelPart.parentType == ParentType.Item;
     }
 
-    public boolean renderItem(PoseStack stack, MultiBufferSource bufferSource, FiguraModelPart part, int light, int overlay) {
+    public boolean renderItem(PoseStack stack, SubmitNodeCollector collector, FiguraModelPart part, int light, int overlay) {
         if (!isItemPart(part))
             return false;
 
         stack.pushPose();
-        stack.mulPose(Axis.ZP.rotationDegrees(180f));
+        stack.rotateDegrees(Axis.ZP, 180f);
 
         renderer.setupRenderer(
-                PartFilterScheme.ITEM, bufferSource, stack,
-                1f, light, 1f, overlay,
-                false, false
+            PartFilterScheme.ITEM, collector, stack,
+            1f, light, 1f, overlay,
+            false, false, 0
         );
 
         renderer.itemToRender = part;
@@ -1005,7 +1081,7 @@ public class Avatar {
 
     /**
      * We should call this whenever an avatar is no longer reachable!
-     * It free()s all the CachedType used inside of the avatar, and also
+     * It free()s all the CachedType used inside the avatar, and also
      * closes the native texture resources.
      * also closes and stops this avatar sounds
      */
@@ -1014,6 +1090,7 @@ public class Avatar {
             renderer.invalidate();
 
         clearSounds();
+        customSoundData.clear();
         clearParticles();
         closeBuffers();
         closeStreams();
@@ -1183,6 +1260,8 @@ public class Avatar {
     }
 
     public void loadSound(String name, byte[] data) throws Exception {
+        customSoundData.put(name, data);
+
         if (SoundAPI.getSoundEngine().figura$isEngineActive()) {
             try (ByteArrayInputStream inputStream = new ByteArrayInputStream(data); JOrbisAudioStream oggAudioStream = new JOrbisAudioStream(inputStream)) {
                 SoundBuffer sound = new SoundBuffer(oggAudioStream.readAll(), oggAudioStream.getFormat());
@@ -1191,6 +1270,16 @@ public class Avatar {
         } else {
             FiguraMod.LOGGER.error("Sound is not supported or enabled on this system but a custom sound tried to load anyway, scripts may break.");
         }
+    }
+
+    public void reloadCustomSounds() {
+        customSoundData.forEach((name, data) -> {
+            try {
+                loadSound(name, data);
+            } catch (Exception e) {
+                FiguraMod.LOGGER.warn("Failed to reload custom sound \"" + name + "\"", e);
+            }
+        });
     }
 
     public FiguraTexture registerTexture(String name, NativeImage image, boolean ignoreSize) {
@@ -1202,7 +1291,7 @@ public class Avatar {
 
         FiguraTexture oldText = renderer.customTextures.get(name);
         if (oldText != null)
-            oldText.close();
+            oldText.unload();
 
         if (renderer.customTextures.size() > TextureAPI.TEXTURE_LIMIT)
             throw new LuaError("Maximum amount of textures reached!");

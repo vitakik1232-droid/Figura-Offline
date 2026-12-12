@@ -13,6 +13,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import org.figuramc.figura.FiguraMod;
+import org.figuramc.figura.backend2.FSBNeoForge;
 import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.avatar.AvatarManager;
 import org.figuramc.figura.config.ConfigManager;
@@ -24,27 +25,27 @@ import org.figuramc.figura.utils.neoforge.FiguraResourceListenerImpl;
 import java.util.ArrayList;
 import java.util.List;
 
-@EventBusSubscriber(modid = FiguraMod.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = FiguraMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class FiguraModClientNeoForge extends FiguraMod {
     // keybinds stored here
     public static List<KeyMapping> KEYBINDS = new ArrayList<>();
 
     @SubscribeEvent
     public static void onInitializeClient(FMLClientSetupEvent event) {
-        new org.figuramc.figura.backend2.FSBNeoForge();
+        new FSBNeoForge();
         onClientInit();
         ModConfig.registerConfigScreen();
     }
 
     @SubscribeEvent
     public static void registerResourceListener(AddClientReloadListenersEvent event) {
-        getResourceListeners().forEach(figuraResourceListener -> event.addListener(new Identifier(FiguraMod.MOD_ID, figuraResourceListener.id()), (FiguraResourceListenerImpl)figuraResourceListener));
+        getResourceListeners().forEach(figuraResourceListener -> event.addListener(FiguraIdentifier.of(FiguraMod.MOD_ID, figuraResourceListener.id()), (FiguraResourceListenerImpl)figuraResourceListener));
     }
 
     @SubscribeEvent
     public static void registerOverlays(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(new Identifier(FiguraMod.MOD_ID, "figura_overlay"), new GuiOverlay());
-        event.registerBelowAll(new Identifier(FiguraMod.MOD_ID, "figura_underlay"), new GuiUnderlay());
+        event.registerAboveAll(FiguraIdentifier.of(FiguraMod.MOD_ID, "figura_overlay"), new GuiOverlay());
+        event.registerBelowAll(FiguraIdentifier.of(FiguraMod.MOD_ID, "figura_underlay"), new GuiUnderlay());
     }
 
     private static final List<Identifier> vanillaOverlays = new ArrayList<>();

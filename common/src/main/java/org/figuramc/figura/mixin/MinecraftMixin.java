@@ -3,6 +3,7 @@ package org.figuramc.figura.mixin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Options;
+import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -18,8 +19,8 @@ import org.figuramc.figura.gui.FiguraToast;
 import org.figuramc.figura.gui.PopupMenu;
 import org.figuramc.figura.gui.screens.WardrobeScreen;
 import org.figuramc.figura.lua.FiguraLuaPrinter;
+import org.figuramc.figura.utils.EntityUtils;
 import org.figuramc.figura.utils.FiguraText;
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -35,9 +36,11 @@ public abstract class MinecraftMixin {
     @Shadow @Final public MouseHandler mouseHandler;
     @Shadow @Final public Options options;
     @Shadow public LocalPlayer player;
-    @Shadow public Entity cameraEntity;
 
-    @Shadow public abstract void setScreen(@Nullable Screen screen);
+    // @Shadow public abstract void setScreen(@Nullable Screen screen);
+    @Final
+    @Shadow public Gui gui;
+    @Shadow public abstract Entity getCameraEntity();
 
     @Unique
     private boolean scriptMouseUnlock = false;
@@ -56,7 +59,7 @@ public abstract class MinecraftMixin {
 
         // reload avatar button
         if (Configs.WARDROBE_BUTTON.keyBind.consumeClick())
-            this.setScreen(new WardrobeScreen(null));
+            this.gui.setScreen(new WardrobeScreen(null));
 
         // action wheel button
         Boolean wheel = null;
@@ -89,7 +92,7 @@ public abstract class MinecraftMixin {
                 if (this.player != null && target instanceof Player && !target.isInvisibleTo(this.player)) {
                     PopupMenu.setEntity(target);
                 } else if (!this.options.getCameraType().isFirstPerson()) {
-                    PopupMenu.setEntity(this.cameraEntity);
+                    PopupMenu.setEntity(this.getCameraEntity());
                 }
             }
         } else if (PopupMenu.isEnabled()) {
@@ -113,15 +116,6 @@ public abstract class MinecraftMixin {
             PopupMenu.hotbarKeyPressed(i);
         if (ActionWheel.isEnabled())
             ActionWheel.hotbarKeyPressed(i);
-    }
-
-    @Inject(at = @At("HEAD"), method = "setScreen")
-    private void setScreen(Screen screen, CallbackInfo ci) {
-        if (ActionWheel.isEnabled())
-            ActionWheel.setEnabled(false);
-
-        if (PopupMenu.isEnabled())
-            PopupMenu.run();
     }
 
     @Inject(at = @At("RETURN"), method = "clearClientLevel")
@@ -151,5 +145,13 @@ public abstract class MinecraftMixin {
         FiguraMod.pushProfiler(FiguraMod.MOD_ID);
         FiguraMod.tick();
         FiguraMod.popProfiler();
+    }
+
+    @Inject(method = "pick(F)V", at = @At("RETURN"))
+    private void pick(float tickDelta, CallbackInfo ci) {
+        FiguraMod.pushProfiler(FiguraMod.MOD_ID);
+        FiguraMod.pushProfiler("extendedPick");
+        FiguraMod.extendedPickEntity = EntityUtils.getViewedEntity(32);
+        FiguraMod.popProfiler(2);
     }
 }

@@ -121,8 +121,8 @@ public class FiguraAPIManager {
         add(ItemStackAPI.class);
 
         add(PingAPI.class);
-        add(PingFunction.class);
         add(ServerPacketsAPI.class);
+        add(PingFunction.class);
 
         add(TextureAPI.class);
         add(FiguraTexture.class);

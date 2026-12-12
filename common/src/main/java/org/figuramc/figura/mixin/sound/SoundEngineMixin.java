@@ -21,7 +21,6 @@ import org.figuramc.figura.ducks.SubtitleOverlayAccessor;
 import org.figuramc.figura.lua.api.sound.LuaSound;
 import org.figuramc.figura.math.vector.FiguraVec3;
 import org.figuramc.figura.permissions.Permissions;
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -104,6 +103,13 @@ public abstract class SoundEngineMixin implements SoundEngineAccessor {
     private void stop(Identifier id, SoundSource category, CallbackInfo ci) {
         if (category == SoundSource.PLAYERS)
             figura$stopAllSounds();
+    }
+
+    // For reload using F3 + A
+    @Inject(at = @At("RETURN"), method = "reload")
+    private void figura$reloadCustomSounds(CallbackInfo ci) {
+        for (var avatar : AvatarManager.getLoadedAvatars())
+            avatar.reloadCustomSounds();
     }
 
     // targeting getGain is more likely to target more versions of Minecraft, but targeting the `listeners` list blocks subtitles. I believe blocking subtitles was more important.

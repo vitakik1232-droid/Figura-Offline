@@ -1,16 +1,17 @@
 package org.figuramc.figura.model.rendertasks;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntryStatus;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.world.entity.*;
@@ -24,13 +25,14 @@ import org.figuramc.figura.lua.docs.LuaTypeDoc;
 import org.figuramc.figura.math.vector.FiguraVec2;
 import org.figuramc.figura.mixin.LivingEntityAccessor;
 import org.figuramc.figura.model.FiguraModelPart;
+import org.figuramc.figura.model.FiguraVertexConsumerProvider;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.luaj.vm2.LuaError;
 
 import java.util.OptionalInt;
-import java.util.function.Function;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @LuaWhitelist
 @LuaTypeDoc(
@@ -38,6 +40,9 @@ import java.util.function.Function;
         value = "entity_task"
 )
 public class EntityTask extends RenderTask {
+
+    /** Negative IDs are reserved for client-side EntityTask entities; 26.3's getId() throws for 0. */
+    private static final AtomicInteger FAKE_ENTITY_ID = new AtomicInteger(-1);
 
     @Nullable Entity entity;
     long ticksSinceEntity;
@@ -47,7 +52,15 @@ public class EntityTask extends RenderTask {
     }
 
     @Override
-    public void render(PoseStack stack, MultiBufferSource buffer, int light, int overlay) {
+    public boolean requiresDirectSubmit() {
+        return true;
+    }
+
+    @Override
+    public void render(PoseStack poseStack, FiguraVertexConsumerProvider buffer, int light, int overlay) { }
+
+    @Override
+    public void renderDirect(PoseStack stack, SubmitNodeCollector collector, int light, int overlay) {
         stack.scale(16, 16, 16);
 
         if (entity != null) {
@@ -62,15 +75,23 @@ public class EntityTask extends RenderTask {
             float tickDelta = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(true);
             try {
                 CameraRenderState cameraRenderState = new CameraRenderState();
-                cameraRenderState.initialized = minecraft.gameRenderer.getMainCamera().isInitialized();
-                cameraRenderState.pos = minecraft.gameRenderer.getMainCamera().position();
-                cameraRenderState.blockPos = minecraft.gameRenderer.getMainCamera().blockPosition();
-                cameraRenderState.entityPos = minecraft.gameRenderer.getMainCamera().entity().getPosition(tickDelta);
-                cameraRenderState.orientation = new Quaternionf(minecraft.gameRenderer.getMainCamera().rotation());
+                cameraRenderState.initialized = minecraft.gameRenderer.mainCamera().isInitialized();
+                cameraRenderState.pos = minecraft.gameRenderer.mainCamera().position();
+                cameraRenderState.blockPos = minecraft.gameRenderer.mainCamera().blockPosition();
+                cameraRenderState.orientation = new Quaternionf(minecraft.gameRenderer.mainCamera().rotation());
 
                 EntityRenderState state = dispatcher.extractEntity(entity, tickDelta);
                 state.lightCoords = this.customization.light != null ? this.customization.light : light;
-                dispatcher.submit(state, cameraRenderState, 0, 0, 0, stack, minecraft.gameRenderer.getSubmitNodeStorage());
+
+                dispatcher.submit(
+                    state,
+                    cameraRenderState,
+                    0,
+                    0,
+                    0,
+                    stack,
+                    collector
+                );
             }
             finally {
                 LivingEntityRendererAccessor.overrideOverlay = prev;
@@ -127,11 +148,25 @@ public class EntityTask extends RenderTask {
                 finalNbt.put("id", StringTag.valueOf(nbtOrId));
             }
 
+            // Block-attached entities (paintings/item frames) need a valid block
+            // position and facing on 26.3; their old 1.21.4 defaults are not enough.
+            if (!finalNbt.contains("block_pos"))
+                finalNbt.put("block_pos", new IntArrayTag(new int[]{0, 0, 0}));
+
+            if (!finalNbt.contains("facing"))
+                finalNbt.putByte("facing", (byte) Direction.SOUTH.get2DDataValue());
+
             assert Minecraft.getInstance().level != null;
-            entity = EntityType.loadEntityRecursive(finalNbt, Minecraft.getInstance().level, EntitySpawnReason.SPAWN_ITEM_USE, EntityProcessor.NOP);
+            entity = EntityType.loadEntityRecursive(finalNbt, Minecraft.getInstance().level, new EntitySpawnRequest(EntitySpawnReason.SPAWN_ITEM_USE, true), EntityProcessor.NOP);
             if (entity == null) {
                 throw new LuaError("Could not create entity");
             }
+
+            // 26.3's Entity.getId() throws when the entity was never added to a
+            // level. EntityTasks render client-side entities, so assign each one a
+            // unique negative ID; world lookups for it simply return null.
+            entity.setId(FAKE_ENTITY_ID.getAndDecrement());
+
             ticksSinceEntity = Minecraft.getInstance().level.getGameTime() - entity.tickCount;
         } catch (CommandSyntaxException e) {
             throw new LuaError(e.getMessage());
