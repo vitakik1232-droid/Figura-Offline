@@ -1,8 +1,6 @@
 package org.figuramc.figura.fabric;
 
 import io.netty.buffer.Unpooled;
-import me.lucko.fabric.api.permissions.v0.Options;
-import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -17,6 +15,7 @@ import org.figuramc.figura.server.packets.Side;
 import org.figuramc.figura.server.packets.handlers.c2s.C2SPacketHandler;
 
 import java.util.Optional;
+import java.lang.reflect.Method;
 import java.util.UUID;
 
 public class FiguraServerFabric extends FiguraModServer implements DedicatedServerModInitializer {
@@ -45,13 +44,38 @@ public class FiguraServerFabric extends FiguraModServer implements DedicatedServ
     @Override
     public boolean getPermission(UUID uuid, FiguraPermissionNodes permission) {
         ServerPlayer player = getServer().getPlayerList().getPlayer(uuid);
-        return player != null && Permissions.check(player, permission.toString());
+        if (player == null) return false;
+        Object result = invokePermissionApi("me.lucko.fabric.api.permissions.v0.Permissions", "check", player, permission.toString());
+        return Boolean.TRUE.equals(result);
     }
 
     @Override
     public Optional<String> getOption(UUID uuid, FiguraPermissionNodes option) {
         ServerPlayer player = getServer().getPlayerList().getPlayer(uuid);
-        return (player != null) ? Options.get(player, option.toString()) : Optional.empty();
+        if (player == null) return Optional.empty();
+        Object result = invokePermissionApi("me.lucko.fabric.api.permissions.v0.Options", "get", player, option.toString());
+        if (result instanceof Optional<?> optional) {
+            return optional.map(String::valueOf);
+        }
+        return Optional.empty();
+    }
+
+    private static Object invokePermissionApi(String className, String methodName, ServerPlayer player, String key) {
+        try {
+            Class<?> api = Class.forName(className);
+            for (Method method : api.getMethods()) {
+                Class<?>[] parameters = method.getParameterTypes();
+                if (method.getName().equals(methodName)
+                        && parameters.length == 2
+                        && parameters[0].isAssignableFrom(player.getClass())
+                        && parameters[1] == String.class) {
+                    return method.invoke(null, player, key);
+                }
+            }
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            // Permissions API is optional; deny permissions and return no option when unavailable.
+        }
+        return null;
     }
 
     private static class FabricServerHandler<P extends Packet> implements ServerPlayNetworking.PlayPayloadHandler<PayloadWrapper<P>> {
