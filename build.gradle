@@ -45,9 +45,9 @@ allprojects {
     version = rootProject.mod_version + "+" + rootProject.minecraft_version
     group = rootProject.maven_group
     if (project.hasProperty("release")) {
-        jarVersion = version
+        ext.jarVersion = version
     } else {
-        jarVersion = version + "-" + 'git rev-parse --short HEAD'.execute().getText().trim()
+        ext.jarVersion = version + "-" + 'git rev-parse --short HEAD'.execute().getText().trim()
     }
 
     repositories {
