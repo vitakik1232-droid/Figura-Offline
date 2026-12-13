@@ -175,15 +175,19 @@ public final class LegacyAvatarRenderer {
         float z1 = Math.max(from[2], to[2]) + inflate;
 
         for (LegacyAvatarModel.CubeFace face : element.getCubeFaces().values()) {
-            LegacyAvatarModel.TextureSource texture = getDiffuse(model, face.getTextureName());
-            if (texture == null)
+            LegacyAvatarModel.TextureSource diffuse = getDiffuse(model, face.getTextureName());
+            LegacyAvatarModel.TextureSource emissive = getEmissive(model, face.getTextureName());
+            if (diffuse == null && emissive == null)
                 continue;
             float[] uv = face.getUv();
             float[][] vertices = cubeFaceVertices(face.getDirection(), x0, y0, z0, x1, y1, z1);
             if (vertices == null)
                 continue;
             float[][] faceUvs = rotateUvs(uv, face.getRotation());
-            drawTexturedQuad(texture, vertices, faceUvs);
+            if (diffuse != null)
+                drawTexturedQuad(diffuse, vertices, faceUvs);
+            if (emissive != null)
+                drawEmissiveQuad(emissive, vertices, faceUvs);
         }
     }
 
@@ -253,8 +257,9 @@ public final class LegacyAvatarRenderer {
     private static void renderMesh(LegacyAvatarModel model, LegacyAvatarModel.Element element) {
         Map<String, float[]> vertices = element.getVertices();
         for (LegacyAvatarModel.MeshFace face : element.getMeshFaces()) {
-            LegacyAvatarModel.TextureSource texture = getDiffuse(model, face.getTextureName());
-            if (texture == null)
+            LegacyAvatarModel.TextureSource diffuse = getDiffuse(model, face.getTextureName());
+            LegacyAvatarModel.TextureSource emissive = getEmissive(model, face.getTextureName());
+            if (diffuse == null && emissive == null)
                 continue;
 
             List<String> names = face.getVertices();
@@ -276,21 +281,53 @@ public final class LegacyAvatarRenderer {
             if (!valid)
                 continue;
 
-            ResourceLocation location = getTexture(texture);
-            if (location == null)
-                continue;
-            Minecraft.getMinecraft().getTextureManager().bindTexture(location);
+            if (diffuse != null)
+                drawTexturedMesh(diffuse, positions, uvValues, names.size());
+            if (emissive != null)
+                drawEmissiveMesh(emissive, positions, uvValues, names.size());
+        }
+    }
 
-            float[] normal = normal(positions[0], positions[1], positions[2]);
-            Tessellator tessellator = Tessellator.instance;
-            tessellator.startDrawing(names.size() == 3 ? GL11.GL_TRIANGLES : GL11.GL_QUADS);
-            tessellator.setNormal(normal[0], normal[1], normal[2]);
-            for (int i = 0; i < names.size(); i++) {
-                float[] tex = toNormalizedUv(texture, uvValues[i][0], uvValues[i][1]);
-                tessellator.addVertexWithUV(
-                        positions[i][0], positions[i][1], positions[i][2], tex[0], tex[1]);
-            }
-            tessellator.draw();
+    private static void drawTexturedMesh(LegacyAvatarModel.TextureSource texture,
+                                         float[][] positions, float[][] uvValues, int vertexCount) {
+        ResourceLocation location = getTexture(texture);
+        if (location == null)
+            return;
+        Minecraft.getMinecraft().getTextureManager().bindTexture(location);
+
+        float[] normal = normal(positions[0], positions[1], positions[2]);
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawing(vertexCount == 3 ? GL11.GL_TRIANGLES : GL11.GL_QUADS);
+        tessellator.setNormal(normal[0], normal[1], normal[2]);
+        for (int i = 0; i < vertexCount; i++) {
+            float[] tex = toNormalizedUv(texture, uvValues[i][0], uvValues[i][1]);
+            tessellator.addVertexWithUV(
+                    positions[i][0], positions[i][1], positions[i][2], tex[0], tex[1]);
+        }
+        tessellator.draw();
+    }
+
+    private static void drawEmissiveQuad(LegacyAvatarModel.TextureSource texture,
+                                         float[][] vertices, float[][] uv) {
+        boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        try {
+            drawTexturedQuad(texture, vertices, uv);
+        } finally {
+            if (lighting)
+                GL11.glEnable(GL11.GL_LIGHTING);
+        }
+    }
+
+    private static void drawEmissiveMesh(LegacyAvatarModel.TextureSource texture,
+                                         float[][] positions, float[][] uvValues, int vertexCount) {
+        boolean lighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        try {
+            drawTexturedMesh(texture, positions, uvValues, vertexCount);
+        } finally {
+            if (lighting)
+                GL11.glEnable(GL11.GL_LIGHTING);
         }
     }
 
@@ -323,6 +360,12 @@ public final class LegacyAvatarRenderer {
             LegacyAvatarModel model, String textureName) {
         LegacyAvatarModel.TextureSet set = model.getTextures().get(textureName);
         return set == null ? null : set.getDiffuse();
+    }
+
+    private static LegacyAvatarModel.TextureSource getEmissive(
+            LegacyAvatarModel model, String textureName) {
+        LegacyAvatarModel.TextureSet set = model.getTextures().get(textureName);
+        return set == null ? null : set.getEmissive();
     }
 
     private static synchronized ResourceLocation getTexture(LegacyAvatarModel.TextureSource source) {
