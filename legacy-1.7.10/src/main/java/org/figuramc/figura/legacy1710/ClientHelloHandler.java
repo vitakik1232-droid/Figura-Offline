@@ -13,20 +13,20 @@ public final class ClientHelloHandler implements IMessageHandler<ClientHelloMess
             return null;
         }
 
-        if (message.getProtocolVersion() != FiguraLegacyMod.PROTOCOL_VERSION) {
+        if (!LegacyServerSessions.acknowledge(player.getUniqueID(), message.getProtocolVersion())) {
             FiguraLegacyMod.LOGGER.warn(
-                    "Client {} uses Figura protocol {}, server expects {}",
+                    "Figura handshake rejected for {}: client protocol {}",
                     player.getCommandSenderName(),
-                    message.getProtocolVersion(),
-                    FiguraLegacyMod.PROTOCOL_VERSION
+                    message.getProtocolVersion()
             );
             return null;
         }
 
         FiguraLegacyMod.LOGGER.info(
-                "Figura legacy channel ready for {} ({})",
+                "Figura legacy handshake complete for {} ({}, onlineMode={})",
                 player.getCommandSenderName(),
-                player.getUniqueID()
+                player.getUniqueID(),
+                LegacyServerSessions.isOnlineMode(player.getUniqueID())
         );
         return null;
     }

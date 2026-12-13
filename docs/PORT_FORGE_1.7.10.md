@@ -13,7 +13,7 @@ The legacy port lives in `legacy-1.7.10/` and is built independently from the Ar
 
 ## Milestones
 
-1. **Bootstrap and handshake** — Forge 1.7.10 build, client/server proxies, protocol version check and server-authoritative player UUID. Initial implementation is in place; CI is checking the toolchain.
+1. **Bootstrap and handshake** — Forge 1.7.10 build, client/server proxies, protocol version check, server-authoritative player UUID, server acknowledgement tracking and logout cleanup. Implemented; CI build passes.
 2. **Offline FSB transport** — port the FSB handshake, user-data lookup, avatar streaming, ping relay and upload limits to 1.7.10 packet APIs.
 3. **Avatar format** — identify a compatible serialized avatar format and build a converter where the 1.16.5 format depends on newer NBT or model fields.
 4. **Rendering** — implement player, armor, held-item, texture, mesh and animation rendering against 1.7.10's renderer classes.
