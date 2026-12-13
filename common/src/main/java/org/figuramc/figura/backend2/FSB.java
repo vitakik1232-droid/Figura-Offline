@@ -26,6 +26,7 @@ import org.figuramc.figura.utils.FiguraText;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.*;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -33,6 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public abstract class FSB {
     private static FSB instance;
     private byte[] key;
+    private Path lastLocalAvatarPath;
     private S2CBackendHandshakePacket s2CHandshake;
     private State state = State.Uninitialized;
     private final HashMap<Integer, UserdataHandler> awaitingUserdata = new HashMap<>();
@@ -99,7 +101,12 @@ public abstract class FSB {
             // clearAllAvatars resets LocalAvatarLoader's remembered path as well.
             // Preserve the selected local avatar across the server-cloud handshake,
             // then mark it as needing upload to this server.
-            var localAvatarPath = LocalAvatarLoader.getLastLoadedPath();
+            Path localAvatarPath = LocalAvatarLoader.getLastLoadedPath();
+            if (localAvatarPath == null) {
+                localAvatarPath = lastLocalAvatarPath;
+            }
+            lastLocalAvatarPath = null;
+
             AvatarManager.clearAllAvatars();
             if (localAvatarPath != null) {
                 AvatarManager.loadLocalAvatar(localAvatarPath);
@@ -142,6 +149,9 @@ public abstract class FSB {
     }
 
     public void onDisconnect() {
+        // clearClientLevel clears LocalAvatarLoader's path; retain it across
+        // disconnect so the next server handshake can re-upload the local avatar.
+        lastLocalAvatarPath = LocalAvatarLoader.getLastLoadedPath();
         s2CHandshake = null;
         state = State.Uninitialized;
         handshakeTick = 0;
