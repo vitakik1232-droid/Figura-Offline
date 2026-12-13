@@ -39,7 +39,7 @@ public final class LegacyAvatarFolderLoader {
         }
         files.sort(Comparator.comparing(path -> root.relativize(path).toString().toLowerCase(Locale.ROOT)));
 
-        JsonObject metadata = readMetadata(root.resolve("avatar.json"));
+        JsonObject metadata = readMetadata(root, root.resolve("avatar.json"));
         List<LegacyAvatarModel> models = new ArrayList<LegacyAvatarModel>();
         Map<String, String> scripts = new LinkedHashMap<String, String>();
         Map<String, byte[]> sounds = new LinkedHashMap<String, byte[]>();
@@ -65,10 +65,13 @@ public final class LegacyAvatarFolderLoader {
         return new LegacyAvatarPackage(root, metadata, models, scripts, sounds);
     }
 
-    private static JsonObject readMetadata(Path file) throws IOException {
+    private static JsonObject readMetadata(Path root, Path file) throws IOException {
         if (!Files.exists(file))
             return new JsonObject();
-        String json = readText(file);
+        Path real = file.toRealPath();
+        if (!real.startsWith(root))
+            throw new IOException("avatar.json is outside the avatar folder");
+        String json = readText(real);
         JsonElement parsed = new JsonParser().parse(json);
         if (parsed == null || !parsed.isJsonObject())
             throw new IOException("avatar.json must contain a JSON object: " + file);

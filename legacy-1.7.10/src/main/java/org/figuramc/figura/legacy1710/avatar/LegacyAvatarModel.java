@@ -1,6 +1,7 @@
 package org.figuramc.figura.legacy1710.avatar;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -256,14 +257,18 @@ public final class LegacyAvatarModel {
             this.loop = loop;
             this.override = override;
             this.length = length;
-            this.source = source.deepCopy();
+            this.source = copyJson(source);
         }
 
         public String getName() { return name; }
         public String getLoop() { return loop; }
         public boolean isOverride() { return override; }
         public float getLength() { return length; }
-        public JsonObject getSource() { return source.deepCopy(); }
+        public JsonObject getSource() { return copyJson(source); }
+    }
+
+    private static JsonObject copyJson(JsonObject input) {
+        return new JsonParser().parse(input.toString()).getAsJsonObject();
     }
 
     private static float[] copy(float[] input) {

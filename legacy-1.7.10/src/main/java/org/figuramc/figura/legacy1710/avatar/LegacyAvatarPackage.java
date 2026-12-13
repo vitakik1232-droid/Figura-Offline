@@ -25,7 +25,7 @@ public final class LegacyAvatarPackage {
                         Map<String, String> scripts,
                         Map<String, byte[]> sounds) {
         this.sourceDirectory = sourceDirectory;
-        this.metadata = metadata.deepCopy();
+        this.metadata = new com.google.gson.JsonParser().parse(metadata.toString()).getAsJsonObject();
         this.models = Collections.unmodifiableList(new ArrayList<LegacyAvatarModel>(models));
         this.scripts = Collections.unmodifiableMap(new LinkedHashMap<String, String>(scripts));
         Map<String, byte[]> soundCopy = new LinkedHashMap<String, byte[]>();
@@ -35,7 +35,7 @@ public final class LegacyAvatarPackage {
     }
 
     public Path getSourceDirectory() { return sourceDirectory; }
-    public JsonObject getMetadata() { return metadata.deepCopy(); }
+    public JsonObject getMetadata() { return new com.google.gson.JsonParser().parse(metadata.toString()).getAsJsonObject(); }
     public List<LegacyAvatarModel> getModels() { return models; }
     public Map<String, String> getScripts() { return scripts; }
     public Map<String, byte[]> getSounds() {
