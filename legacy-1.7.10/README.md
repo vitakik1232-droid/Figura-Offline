@@ -12,23 +12,22 @@ This directory is an isolated legacy Forge build. It deliberately does not use A
 
 Use Java 8 and Gradle 4.4.1, then run `gradle clean setupDecompWorkspace build` from this directory. The jar is written to `build/libs/`.
 
-The upstream ForgeGradle 1.2 plugin still references a retired Minecraft download endpoint. This project uses the maintained GTNH 1.2.11 fork to avoid that broken download path. The decompiled workspace setup task must run before compilation so the legacy Forge binary is present on the compile classpath.
+## Porting order
 
-## Current milestone
+The first target is Figura's client-side functionality, not backend transport:
 
-The Forge 1.7.10 bootstrap has a server-authoritative connection handshake. The server sends the UUID it assigned to the player and whether the server is in online mode; the client does not contact Mojang to calculate or prove that identity. The server tracks protocol acknowledgements and clears its session state on logout.
+1. Local avatar folder loading and Blockbench model data.
+2. Lua runtime and Figura's avatar scripting API.
+3. 1.7.10 player model attachment and rendering.
+4. Animation playback, textures, sounds, action wheel and avatar UI.
+5. Only after those are usable: FSB packets, remote userdata and server avatar storage.
 
-Both client and server must have this legacy mod installed for the channel to be used.
+## Implemented foundation
 
-## Not ported yet
+- Forge 1.7.10 bootstrap and a server-authoritative login handshake.
+- A Minecraft-independent Blockbench data model and JSON parser.
+- Parsing for cube elements, mesh vertices/faces, texture channels, nested outliner groups and animation source data.
+- Local folder loading for `avatar.json`, `.bbmodel`, `.lua` and `.ogg` assets.
+- Tests for model parsing and folder loading.
 
-This is not yet a full Figura feature port. The following systems still need dedicated 1.7.10 implementations and tests:
-
-- Blockbench avatar model parsing and rendering
-- player model replacement, armor and held-item rendering
-- animations, texture and mesh handling
-- Lua runtime and Figura API
-- avatar upload/download, chunked FSB packets and persistence
-- Figura GUI, permissions and scripting safety limits
-
-The code is intentionally kept in a separate Gradle root so the existing 1.16.5–1.21 builds remain unchanged while the legacy implementation is developed.
+The parser does not yet execute Lua or render models. Those are the next client-side milestones.
