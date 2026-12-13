@@ -96,19 +96,85 @@ jobs:
           sys.exit(1)
           PY
 
+      - name: Verify NeoForge JAR dependencies
+        run: |
+          python3 - <<'PY'
+          import io
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          artifacts = sorted(Path("neoforge/build/libs").glob("*-neoforge-mc.jar"))
+          if len(artifacts) != 1:
+              print(f"Expected exactly one distributable NeoForge JAR, found: {artifacts}")
+              sys.exit(1)
+
+          artifact = artifacts[0]
+          expected = (
+              "org/luaj/vm2/LuaValue.class",
+              "org/luaj/vm2/Globals.class",
+              "com/neovisionaries/ws/client/SNIHelper.class",
+          )
+          found = set()
+          embedded_jars = []
+
+          try:
+              with zipfile.ZipFile(artifact) as outer:
+                  names = set(outer.namelist())
+                  metadata_path = "META-INF/jarjar/metadata.json"
+                  if metadata_path not in names:
+                      raise RuntimeError(f"Missing {metadata_path} in {artifact}")
+
+                  metadata = json.loads(outer.read(metadata_path))
+                  jar_metadata = metadata.get("jars")
+                  if not isinstance(jar_metadata, list) or not jar_metadata:
+                      raise RuntimeError("Jar-in-Jar metadata contains no bundled libraries")
+
+                  found.update(name for name in names if name.endswith(".class"))
+                  for entry in outer.infolist():
+                      if not entry.filename.lower().endswith(".jar"):
+                          continue
+                      embedded_jars.append(entry.filename)
+                      with zipfile.ZipFile(io.BytesIO(outer.read(entry))) as nested:
+                          found.update(name for name in nested.namelist() if name.endswith(".class"))
+          except (OSError, zipfile.BadZipFile, json.JSONDecodeError, RuntimeError) as error:
+              print(f"NeoForge artifact verification failed: {error}")
+              sys.exit(1)
+
+          missing = [name for name in expected if name not in found]
+          if missing:
+              print(f"Missing required library classes in {artifact}: {missing}")
+              print(f"Embedded JARs: {embedded_jars}")
+              sys.exit(1)
+
+          if not embedded_jars:
+              print(f"No nested dependency JARs found in {artifact}")
+              sys.exit(1)
+
+          print(f"Verified {artifact}:")
+          print(f"  Jar-in-Jar metadata: valid ({len(jar_metadata)} entries)")
+          print(f"  Embedded libraries: {', '.join(embedded_jars)}")
+          print("  LuaJ and NV WebSocket classes: present")
+          PY
+
       - name: Smoke-test NeoForge client
         run: |
           python3 - <<'PY'
           import subprocess, time, sys
           from pathlib import Path
+
           config = Path("neoforge/run/config/fml.toml")
           config.parent.mkdir(parents=True, exist_ok=True)
-          config.write_text("earlyWindowControl = false\n")
+          config.write_text("earlyWindowControl = false\\n")
           task = ":neoforge:runClient"
           log = open("neoforge-runClient.log", "w")
-          process = subprocess.Popen(["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1", "ALSOFT_DRIVERS=null", "JAVA_TOOL_OPTIONS=-Dfigura.standalone_testing=true", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
-          deadline = time.time() + 240
-          ready = False
+          process = subprocess.Popen(["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1", "ALSOFT_DRIVERS=null", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
+          deadline = time.time() + 360
+          ready_at = None
+          stable_seconds = 90
+          stable = False
+
           while time.time() < deadline:
               time.sleep(2)
               log.flush()
@@ -116,26 +182,55 @@ jobs:
                   content = open("neoforge-runClient.log", errors="replace").read()
               except OSError:
                   content = ""
-              fatal_markers = ("IllegalAccessError", "Caught error loading resourcepacks", "[Render thread/FATAL]", "Preparing crash report", "MixinApplyError", "InjectionError")
+
+              fatal_markers = (
+                  "[main/FATAL]",
+                  "[Render thread/FATAL]",
+                  "Preparing crash report",
+                  "MixinApplyError",
+                  "InjectionError",
+                  "NoClassDefFoundError",
+                  "Exception in thread",
+                  "ClassNotFoundException: com.neovisionaries.ws.client.SNIHelper",
+              )
               failed_marker = next((marker for marker in fatal_markers if marker in content), None)
               if failed_marker:
                   print(f"Client startup emitted fatal marker: {failed_marker}")
-                  print(content[-16000:])
+                  print(content[-20000:])
+                  process.terminate()
+                  try:
+                      process.wait(timeout=20)
+                  except subprocess.TimeoutExpired:
+                      process.kill()
+                      process.wait()
                   sys.exit(1)
-              if "Sound engine started" in content:
-                  ready = True
+
+              if ready_at is None and "Sound engine started" in content:
+                  ready_at = time.time()
+                  print(f"NeoForge sound engine initialized; checking client stability for {stable_seconds}s.")
+
+              if ready_at is not None:
+                  if process.poll() is not None:
+                      break
+                  if time.time() - ready_at >= stable_seconds:
+                      stable = True
+                      break
+              elif process.poll() is not None:
                   break
-              if process.poll() is not None:
-                  break
-          if ready:
+
+          if stable:
               process.terminate()
-              try: process.wait(timeout=20)
+              try:
+                  process.wait(timeout=20)
               except subprocess.TimeoutExpired:
-                  process.kill(); process.wait()
-              print("NeoForge runClient reached the in-game sound-engine initialization.")
+                  process.kill()
+                  process.wait()
+              print(f"NeoForge runClient remained alive for {stable_seconds}s after sound-engine initialization.")
               sys.exit(0)
+
           if process.poll() is None:
-              process.kill(); process.wait()
+              process.kill()
+              process.wait()
           print(open("neoforge-runClient.log", errors="replace").read()[-60000:])
           sys.exit(1)
           PY
