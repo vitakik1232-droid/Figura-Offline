@@ -7,10 +7,12 @@ This directory is an isolated legacy Forge build. It deliberately does not use A
 - Minecraft: 1.7.10
 - Forge: 10.13.4.1614
 - Java: 8
-- Gradle: 2.14.1
-- ForgeGradle: 1.2
+- Gradle: 4.4.1
+- ForgeGradle: GTNH 1.2.11
 
-Run `gradle clean build` from this directory. The jar is written to `build/libs/`.
+Use Java 8 and Gradle 4.4.1, then run `gradle clean build` from this directory. The jar is written to `build/libs/`.
+
+The upstream ForgeGradle 1.2 plugin still references a retired Minecraft download endpoint. This project uses the maintained GTNH 1.2.11 fork to avoid that broken download path.
 
 ## Current milestone
 
