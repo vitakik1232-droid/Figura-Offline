@@ -1,0 +1,31 @@
+package org.figuramc.figura.legacy1710;
+
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.network.FMLNetworkEvent;
+
+public final class ClientProxy extends CommonProxy {
+    @Override
+    public void preInit() {
+        FMLCommonHandler.instance().bus().register(new ClientConnectionEvents());
+    }
+
+    @Override
+    public void onServerHello(ServerHelloMessage message) {
+        LegacySession.accept(message);
+        LegacyNetwork.CHANNEL.sendToServer(new ClientHelloMessage(FiguraLegacyMod.PROTOCOL_VERSION));
+
+        FiguraLegacyMod.LOGGER.info(
+                "Figura server handshake accepted. UUID={}, serverOnlineMode={}",
+                message.getPlayerId(),
+                message.isOnlineMode()
+        );
+    }
+
+    private static final class ClientConnectionEvents {
+        @SubscribeEvent
+        public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+            LegacySession.reset();
+        }
+    }
+}

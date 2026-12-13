@@ -1,0 +1,15 @@
+[
+  {
+    "modid": "figura",
+    "name": "Figura Offline",
+    "description": "Legacy Forge 1.7.10 port foundation for Figura Offline.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "https://github.com/vitakik1232-droid/Figura-Offline",
+    "authorList": ["Vit_aki"],
+    "credits": "FiguraMC contributors",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": []
+  }
+]

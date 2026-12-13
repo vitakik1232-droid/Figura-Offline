@@ -1,0 +1,45 @@
+name: Forge 1.7.10 build
+
+on:
+  push:
+    branches:
+      - port/forge-1.7.10
+    paths:
+      - "legacy-1.7.10/**"
+      - ".github/workflows/forge-1.7.10.yml"
+  pull_request:
+    paths:
+      - "legacy-1.7.10/**"
+      - ".github/workflows/forge-1.7.10.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - name: Install Gradle 2.14.1
+        shell: bash
+        run: |
+          curl --retry 3 --retry-delay 2 -fsSL https://services.gradle.org/distributions/gradle-2.14.1-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d "$HOME"
+          echo "$HOME/gradle-2.14.1/bin" >> "$GITHUB_PATH"
+
+      - name: Build Forge 1.7.10
+        working-directory: legacy-1.7.10
+        run: gradle --no-daemon clean build
+
+      - name: Upload legacy jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: figura-offline-forge-1.7.10
+          path: legacy-1.7.10/build/libs/*.jar
+          if-no-files-found: error
