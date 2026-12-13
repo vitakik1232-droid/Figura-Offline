@@ -78,9 +78,7 @@ tasks.build {
     dependsOn shadowJar
 }
 
-jar {
-    archiveClassifier.set "dev"
-}
+// The distributable jar classifier is configured above after merging shadowJar.
 
 sourcesJar {
     def commonSources = project(":common").sourcesJar
