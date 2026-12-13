@@ -4,6 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Vec3;
 import org.figuramc.figura.legacy1710.FiguraLegacyMod;
 import org.luaj.vm2.*;
 import org.luaj.vm2.compiler.LuaC;
@@ -78,6 +82,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         globals.set("package", LuaValue.NIL);
 
         installCoreGlobals();
+        installPlayerGlobals();
         installModelGlobals();
         installVanillaModelGlobals();
         installAnimationGlobals();
@@ -110,6 +115,283 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         });
 
         globals.set("log", globals.get("print"));
+    }
+
+
+    /**
+     * Live local-player API. Every call reads the current client player so scripts
+     * do not retain stale snapshots across ticks, respawns, or dimension changes.
+     */
+    private void installPlayerGlobals() {
+        LuaTable player = new LuaTable();
+
+        player.set("getPos", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                float delta = partialTickArgument(args);
+                return vectorTable(new float[]{
+                        (float) (entity.prevPosX + (entity.posX - entity.prevPosX) * delta),
+                        (float) (entity.prevPosY + (entity.posY - entity.prevPosY) * delta),
+                        (float) (entity.prevPosZ + (entity.posZ - entity.prevPosZ) * delta)
+                });
+            }
+        }));
+        player.set("getRot", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                float delta = partialTickArgument(args);
+                return vectorTable(new float[]{
+                        entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch) * delta,
+                        entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * delta
+                });
+            }
+        }));
+        player.set("getVelocity", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return vectorTable(new float[]{
+                        (float) (entity.posX - entity.prevPosX),
+                        (float) (entity.posY - entity.prevPosY),
+                        (float) (entity.posZ - entity.prevPosZ)
+                });
+            }
+        }));
+        player.set("getLookDir", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                Vec3 look = entity.getLookVec();
+                return vectorTable(new float[]{
+                        (float) look.xCoord, (float) look.yCoord, (float) look.zCoord
+                });
+            }
+        }));
+        player.set("getBodyYaw", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                float delta = partialTickArgument(args);
+                return LuaValue.valueOf(entity.prevRenderYawOffset
+                        + (entity.renderYawOffset - entity.prevRenderYawOffset) * delta);
+            }
+        }));
+        player.set("getName", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getCommandSenderName());
+            }
+        }));
+        player.set("getUUID", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getUniqueID().toString());
+            }
+        }));
+        player.set("getHealth", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getHealth());
+            }
+        }));
+        player.set("getMaxHealth", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getMaxHealth());
+            }
+        }));
+        player.set("getArmor", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getTotalArmorValue());
+            }
+        }));
+        player.set("getFood", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getFoodStats().getFoodLevel());
+            }
+        }));
+        player.set("getSaturation", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getFoodStats().getSaturationLevel());
+            }
+        }));
+        player.set("getExperienceLevel", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.experienceLevel);
+            }
+        }));
+        player.set("getExperienceProgress", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.experience);
+            }
+        }));
+        player.set("getSwingProgress", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getSwingProgress(partialTickArgument(args)));
+            }
+        }));
+        player.set("getSwingTime", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.swingProgressInt);
+            }
+        }));
+        player.set("getEyeHeight", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getEyeHeight());
+            }
+        }));
+        player.set("getHeldItem", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return itemStackToLua(entity.getCurrentEquippedItem());
+            }
+        }));
+        player.set("getActiveItem", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return itemStackToLua(entity.getItemInUse());
+            }
+        }));
+        player.set("getActiveItemTime", playerFunction(new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getItemInUseDuration());
+            }
+        }));
+
+        addPlayerBoolean(player, "isSneaking", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.isSneaking());
+            }
+        });
+        addPlayerBoolean(player, "isSprinting", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.isSprinting());
+            }
+        });
+        addPlayerBoolean(player, "isOnGround", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.onGround);
+            }
+        });
+        addPlayerBoolean(player, "isSwinging", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.isSwingInProgress);
+            }
+        });
+        addPlayerBoolean(player, "isUsingItem", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.getItemInUse() != null);
+            }
+        });
+        addPlayerBoolean(player, "isAlive", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.isEntityAlive());
+            }
+        });
+        addPlayerBoolean(player, "isInWater", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.handleWaterMovement());
+            }
+        });
+        addPlayerBoolean(player, "isInLava", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.handleLavaMovement());
+            }
+        });
+        addPlayerBoolean(player, "isOnFire", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.isBurning());
+            }
+        });
+        addPlayerBoolean(player, "isInvisible", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.isInvisible());
+            }
+        });
+        addPlayerBoolean(player, "isRiding", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.ridingEntity != null);
+            }
+        });
+        addPlayerBoolean(player, "isMoving", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(entity.posX != entity.prevPosX
+                        || entity.posY != entity.prevPosY
+                        || entity.posZ != entity.prevPosZ);
+            }
+        });
+        addPlayerBoolean(player, "isFalling", new PlayerLuaMethod() {
+            @Override
+            public LuaValue invoke(EntityPlayerSP entity, Varargs args) {
+                return LuaValue.valueOf(!entity.onGround && entity.posY < entity.prevPosY);
+            }
+        });
+
+        globals.set("player", player);
+    }
+
+    private void addPlayerBoolean(LuaTable table, String name, PlayerLuaMethod method) {
+        table.set(name, playerFunction(method));
+    }
+
+    private LuaFunction playerFunction(final PlayerLuaMethod method) {
+        return new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                EntityPlayerSP player = getClientPlayer();
+                return player == null ? LuaValue.NIL : method.invoke(player, args);
+            }
+        };
+    }
+
+    private EntityPlayerSP getClientPlayer() {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        return minecraft == null ? null : minecraft.thePlayer;
+    }
+
+    private static float partialTickArgument(Varargs args) {
+        if (args.narg() == 0)
+            return 1f;
+        LuaValue candidate = args.arg(args.narg());
+        if (!candidate.isnumber())
+            return 1f;
+        float value = candidate.tofloat();
+        if (Float.isNaN(value) || Float.isInfinite(value))
+            return 1f;
+        return Math.max(0f, Math.min(1f, value));
+    }
+
+    private static LuaValue itemStackToLua(ItemStack stack) {
+        if (stack == null)
+            return LuaValue.NIL;
+        LuaTable item = new LuaTable();
+        item.set("name", LuaValue.valueOf(stack.getDisplayName()));
+        item.set("count", LuaValue.valueOf(stack.stackSize));
+        item.set("damage", LuaValue.valueOf(stack.getItemDamage()));
+        item.set("empty", LuaValue.FALSE);
+        return item;
+    }
+
+    private interface PlayerLuaMethod {
+        LuaValue invoke(EntityPlayerSP player, Varargs args);
     }
 
     private void installModelGlobals() {
@@ -729,6 +1011,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         globals.set("events", LuaValue.NIL);
         globals.set("animations", LuaValue.NIL);
         globals.set("vanilla_model", LuaValue.NIL);
+        globals.set("player", LuaValue.NIL);
     }
 
     private final class LegacyEvent {

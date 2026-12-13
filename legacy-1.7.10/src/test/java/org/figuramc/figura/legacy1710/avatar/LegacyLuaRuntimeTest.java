@@ -134,4 +134,31 @@ public class LegacyLuaRuntimeTest {
     }
 
 
+
+    @Test
+    public void exposesFiguraStyleLocalPlayerApi() throws Exception {
+        File root = folder.newFolder("player-api-avatar");
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{}".getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            LuaValue player = runtime.getGlobal("player");
+            assertTrue(player.istable());
+            assertTrue(player.get("getPos").isfunction());
+            assertTrue(player.get("getRot").isfunction());
+            assertTrue(player.get("getVelocity").isfunction());
+            assertTrue(player.get("getLookDir").isfunction());
+            assertTrue(player.get("getHealth").isfunction());
+            assertTrue(player.get("getFood").isfunction());
+            assertTrue(player.get("getHeldItem").isfunction());
+            assertTrue(player.get("isSneaking").isfunction());
+            assertTrue(player.get("isOnGround").isfunction());
+        } finally {
+            runtime.close();
+        }
+    }
+
 }
