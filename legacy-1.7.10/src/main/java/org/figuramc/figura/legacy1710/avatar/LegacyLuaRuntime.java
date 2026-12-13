@@ -15,6 +15,7 @@ import net.minecraft.util.Vec3;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import cpw.mods.fml.common.registry.GameRegistry;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.figuramc.figura.legacy1710.FiguraLegacyMod;
@@ -401,6 +402,10 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         LuaTable item = new LuaTable();
         item.set("name", LuaValue.valueOf(stack.getDisplayName()));
         item.set("count", LuaValue.valueOf(stack.stackSize));
+        GameRegistry.UniqueIdentifier identifier =
+                GameRegistry.findUniqueIdentifierFor(stack.getItem());
+        if (identifier != null)
+            item.set("id", LuaValue.valueOf(identifier.modId + ":" + identifier.name));
         item.set("empty", LuaValue.FALSE);
         return item;
     }
