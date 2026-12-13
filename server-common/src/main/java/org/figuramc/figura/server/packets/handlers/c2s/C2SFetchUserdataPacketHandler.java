@@ -21,14 +21,12 @@ public class C2SFetchUserdataPacketHandler extends AuthorizedC2SPacketHandler<C2
     protected void handle(FiguraUser sender, C2SFetchUserdataPacket packet) {
         FiguraUserManager manager = parent.userManager();
         UUID target = packet.target();
-        if (manager.userExists(target)) {
-            FiguraUser user = manager.getUser(packet.target());
-            BitSet badges = user.prideBadges();
-            sender.sendPacket(new S2CUserdataPacket(packet.transactionId(), target, badges, user.equippedAvatar()));
-        }
-        else {
-            sender.sendPacket(new S2CUserdataNotFoundPacket(packet.transactionId()));
-        }
+        // Create/load a lightweight user record even if the target has not sent
+        // its own Figura handshake yet. This avoids a join-order race where an
+        // early userdata request permanently leaves the client without that avatar.
+        FiguraUser user = manager.getUser(target);
+        BitSet badges = user.prideBadges();
+        sender.sendPacket(new S2CUserdataPacket(packet.transactionId(), target, badges, user.equippedAvatar()));
     }
 
     @Override
