@@ -8,6 +8,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Vec3;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.figuramc.figura.legacy1710.FiguraLegacyMod;
@@ -88,6 +91,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
 
         installCoreGlobals();
         installPlayerGlobals();
+        installWorldGlobals();
         installKeybindGlobals();
         installModelGlobals();
         installVanillaModelGlobals();
@@ -404,6 +408,201 @@ public final class LegacyLuaRuntime implements AutoCloseable {
      * Per-avatar keybinds. Input is polled on the client tick and callbacks
      * are executed through the same instruction-limited Lua invocation path.
      */
+
+    /**
+     * Read-only world information API. Values are fetched from the live client
+     * world on every call; coordinate queries are bounded to the requested point.
+     */
+    private void installWorldGlobals() {
+        final LuaTable worldTable = new LuaTable();
+
+        worldTable.set("getTime", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf((double) world.getTotalWorldTime() + optionalNumber(args, 0d));
+            }
+        }));
+        worldTable.set("getTimeOfDay", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf((double) world.getWorldTime() + optionalNumber(args, 0d));
+            }
+        }));
+        worldTable.set("getDayTime", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf((double) (world.getWorldTime() % 24000L)
+                        + optionalNumber(args, 0d));
+            }
+        }));
+        worldTable.set("getDay", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(Math.floor(((double) world.getWorldTime()
+                        + optionalNumber(args, 0d)) / 24000d));
+            }
+        }));
+        worldTable.set("getRainGradient", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(world.getRainStrength((float) optionalNumber(args, 1d)));
+            }
+        }));
+        worldTable.set("isRaining", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(world.isRaining());
+            }
+        }));
+        worldTable.set("isThundering", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(world.isThundering());
+            }
+        }));
+        worldTable.set("getThunderGradient", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(world.getWeightedThunderStrength((float) optionalNumber(args, 1d)));
+            }
+        }));
+        worldTable.set("isDay", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                long time = world.getWorldTime() % 24000L;
+                return LuaValue.valueOf(time >= 0L && time < 12000L);
+            }
+        }));
+        worldTable.set("getDimension", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(world.provider.dimensionId);
+            }
+        }));
+        worldTable.set("getDimensionId", worldTable.get("getDimension"));
+        worldTable.set("getSeed", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf((double) world.getSeed());
+            }
+        }));
+        worldTable.set("getName", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(world.getWorldInfo().getWorldName());
+            }
+        }));
+        worldTable.set("getHeight", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                return LuaValue.valueOf(world.provider.getActualHeight());
+            }
+        }));
+        worldTable.set("getBuildHeight", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                LuaTable range = new LuaTable();
+                range.set(1, LuaValue.ZERO);
+                range.set(2, LuaValue.valueOf(world.provider.getActualHeight()));
+                return range;
+            }
+        }));
+        worldTable.set("getSpawnPoint", worldFunction(new WorldLuaMethod() {
+            @Override
+            public LuaValue invoke(World world, Varargs args) {
+                ChunkCoordinates spawn = world.getSpawnPoint();
+                return vectorTable(new float[]{spawn.posX, spawn.posY, spawn.posZ});
+            }
+        }));
+        worldTable.set("getBiome", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+
+                int start = args.arg1() == worldTable ? 2 : 1;
+                double x;
+                double y;
+                double z;
+                if (args.narg() < start || args.arg(start).isnil()) {
+                    EntityPlayerSP player = getClientPlayer();
+                    if (player == null)
+                        return LuaValue.NIL;
+                    x = player.posX;
+                    y = player.posY;
+                    z = player.posZ;
+                } else if (args.arg(start).istable()) {
+                    LuaValue position = args.arg(start);
+                    x = vectorComponent(position, "x", 1);
+                    y = vectorComponent(position, "y", 2);
+                    z = vectorComponent(position, "z", 3);
+                } else {
+                    x = args.arg(start).checkdouble();
+                    if (args.arg(start + 2).isnumber()) {
+                        y = args.arg(start + 1).checkdouble();
+                        z = args.arg(start + 2).checkdouble();
+                    } else {
+                        y = 0d;
+                        z = args.arg(start + 1).checkdouble();
+                    }
+                }
+
+                int blockX = (int) Math.floor(x);
+                int blockY = (int) Math.floor(y);
+                int blockZ = (int) Math.floor(z);
+                BiomeGenBase biome = world.getBiomeGenForCoords(blockX, blockZ);
+                if (biome == null)
+                    return LuaValue.NIL;
+
+                LuaTable result = new LuaTable();
+                result.set("id", LuaValue.valueOf(biome.biomeID));
+                result.set("name", LuaValue.valueOf(biome.biomeName));
+                result.set("temperature", LuaValue.valueOf(biome.getFloatTemperature(blockX, blockY, blockZ)));
+                result.set("rainfall", LuaValue.valueOf(biome.getFloatRainfall()));
+                result.set("highHumidity", LuaValue.valueOf(biome.isHighHumidity()));
+                result.set("snowy", LuaValue.valueOf(biome.getEnableSnow()));
+                result.set("pos", vectorTable(new float[]{blockX, blockY, blockZ}));
+                return result;
+            }
+        });
+
+        globals.set("world", worldTable);
+    }
+
+    private LuaFunction worldFunction(final WorldLuaMethod method) {
+        return new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                return world == null ? LuaValue.NIL : method.invoke(world, args);
+            }
+        };
+    }
+
+    private World getClientWorld() {
+        Minecraft minecraft = Minecraft.getMinecraft();
+        return minecraft == null ? null : minecraft.theWorld;
+    }
+
+    private static double optionalNumber(Varargs args, double fallback) {
+        if (args.narg() == 0)
+            return fallback;
+        LuaValue value = args.arg(args.narg());
+        return value.isnumber() ? value.todouble() : fallback;
+    }
+
+    private static double vectorComponent(LuaValue vector, String name, int index) {
+        LuaValue value = vector.get(name);
+        if (!value.isnumber())
+            value = vector.get(index);
+        return value.checkdouble();
+    }
+
+    private interface WorldLuaMethod {
+        LuaValue invoke(World world, Varargs args);
+    }
+
     private void installKeybindGlobals() {
         final LuaTable keybinds = new LuaTable();
         keybinds.set("newKeybind", new VarArgFunction() {
@@ -1337,6 +1536,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         globals.set("vanilla_model", LuaValue.NIL);
         globals.set("player", LuaValue.NIL);
         globals.set("keybinds", LuaValue.NIL);
+        globals.set("world", LuaValue.NIL);
     }
 
     private final class LegacyEvent {

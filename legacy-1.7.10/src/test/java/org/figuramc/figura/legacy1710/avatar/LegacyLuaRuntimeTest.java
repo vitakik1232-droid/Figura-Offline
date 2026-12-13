@@ -202,4 +202,32 @@ public class LegacyLuaRuntimeTest {
         }
     }
 
+
+    @Test
+    public void exposesFiguraStyleWorldReadApi() throws Exception {
+        File root = folder.newFolder("world-api-avatar");
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{}".getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            LuaValue world = runtime.getGlobal("world");
+            assertTrue(world.istable());
+            assertTrue(world.get("getTime").isfunction());
+            assertTrue(world.get("getTimeOfDay").isfunction());
+            assertTrue(world.get("getDayTime").isfunction());
+            assertTrue(world.get("getRainGradient").isfunction());
+            assertTrue(world.get("isRaining").isfunction());
+            assertTrue(world.get("isThundering").isfunction());
+            assertTrue(world.get("getDimension").isfunction());
+            assertTrue(world.get("getSeed").isfunction());
+            assertTrue(world.get("getSpawnPoint").isfunction());
+            assertTrue(world.get("getBiome").isfunction());
+        } finally {
+            runtime.close();
+        }
+    }
+
 }
