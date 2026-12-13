@@ -119,7 +119,8 @@ public class LegacyLuaRuntimeTest {
         try {
             assertTrue(runtime.initialize());
             assertTrue(runtime.isVanillaModelPartVisible("HEAD"));
-            assertFalse(runtime.isVanillaModelPartVisible("BODY"));
+            assertFalse("BODY should have been hidden by vanilla_model.PLAYER; visibility map=" + readVisibilityMap(runtime),
+                    runtime.isVanillaModelPartVisible("BODY"));
             assertFalse(runtime.isVanillaModelPartVisible("LEFT_ARM"));
             assertFalse(runtime.isVanillaModelPartVisible("RIGHT_ARM"));
             assertFalse(runtime.isVanillaModelPartVisible("LEFT_LEG"));
@@ -128,6 +129,19 @@ public class LegacyLuaRuntimeTest {
                     .get("getVisible").call().checkboolean());
         } finally {
             runtime.close();
+        }
+    }
+
+
+    @SuppressWarnings("unchecked")
+    private static java.util.Map<String, Boolean> readVisibilityMap(LegacyLuaRuntime runtime) {
+        try {
+            java.lang.reflect.Field field = LegacyLuaRuntime.class.getDeclaredField("vanillaModelVisibility");
+            field.setAccessible(true);
+            return new java.util.LinkedHashMap<String, Boolean>(
+                    (java.util.Map<String, Boolean>) field.get(runtime));
+        } catch (Exception error) {
+            throw new AssertionError(error);
         }
     }
 

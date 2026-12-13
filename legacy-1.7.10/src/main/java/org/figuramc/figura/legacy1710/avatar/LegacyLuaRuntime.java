@@ -331,9 +331,12 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                     throw new LuaError("vanilla_model." + name + ":setVisible expects a boolean");
                 // Accept both Lua call styles: part:setVisible(false) and part.setVisible(false).
                 boolean visible = args.arg(args.narg()).checkboolean();
+                FiguraLegacyMod.LOGGER.info("[Figura Lua API] vanilla_model.{} setVisible({})", name, visible);
                 if ("PLAYER".equals(name)) {
-                    for (String vanillaPart : VANILLA_MODEL_PARTS)
+                    for (String vanillaPart : VANILLA_MODEL_PARTS) {
                         vanillaModelVisibility.put(vanillaPart, visible);
+                        FiguraLegacyMod.LOGGER.info("[Figura Lua API] -> {} = {}", vanillaPart, visible);
+                    }
                 } else {
                     vanillaModelVisibility.put(name, visible);
                 }
