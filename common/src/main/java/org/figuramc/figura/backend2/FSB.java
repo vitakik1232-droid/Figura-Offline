@@ -72,6 +72,14 @@ public abstract class FSB {
         return s2CHandshake != null && state == State.Connected;
     }
 
+    /**
+     * Status used by Figura's cloud indicator: 1 = disconnected, 2 = connecting, 3 = connected.
+     */
+    public int connectionStatus() {
+        if (connected()) return 3;
+        return state == State.HandshakeSent ? 2 : 1;
+    }
+
     public S2CBackendHandshakePacket handshake() {
         return s2CHandshake;
     }
@@ -138,10 +146,17 @@ public abstract class FSB {
         state = State.Uninitialized;
         handshakeTick = 0;
         handshakeAttempts = 0;
+        awaitingUserdata.clear();
         inputStreams.clear();
         outputStreams.clear();
         connectedPlayers.clear();
+        uploadCompletedAvatars.clear();
+        hasDeletedAvatar.set(false);
         nextTransactionId = 0;
+
+        // A cloud session belongs to one Minecraft server, never to the next connection.
+        AvatarManager.localUploaded = false;
+        NetworkStuff.hashesAwaitingUpload.clear();
     }
 
     public void tick() {

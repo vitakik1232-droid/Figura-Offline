@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Style;
 import org.figuramc.figura.FiguraMod;
 import org.figuramc.figura.avatar.Avatar;
 import org.figuramc.figura.avatar.AvatarManager;
+import org.figuramc.figura.backend2.FSB;
 import org.figuramc.figura.backend2.NetworkStuff;
 import org.figuramc.figura.utils.FiguraText;
 import org.figuramc.figura.utils.MathUtils;
@@ -70,7 +71,8 @@ public class StatusWidget implements FiguraWidget, FiguraTickable, GuiEventListe
         status += script << 4;
         scriptError = script == 1 ? avatar.errorText.copy() : null;
 
-        int backend = NetworkStuff.backendStatus;
+        FSB fsb = FSB.instance();
+        int backend = fsb == null ? 1 : fsb.connectionStatus();
         status += backend << 6;
 
         String dc = NetworkStuff.disconnectedReason;

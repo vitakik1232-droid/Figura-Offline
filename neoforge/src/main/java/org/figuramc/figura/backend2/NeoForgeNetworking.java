@@ -81,7 +81,7 @@ public final class NeoForgeNetworking {
     ) {
         S2CPacketHandler handler = Handlers.getHandler(id);
         if (handler != null) {
-            handler.handle(payload.source());
+            context.enqueueWork(() -> handler.handle(payload.source()));
         }
     }
 }
