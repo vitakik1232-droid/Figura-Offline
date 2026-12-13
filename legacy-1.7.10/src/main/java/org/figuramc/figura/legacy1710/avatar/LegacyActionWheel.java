@@ -1,6 +1,8 @@
 package org.figuramc.figura.legacy1710.avatar;
 
 import org.luaj.vm2.*;
+import org.luaj.vm2.lib.VarArgFunction;
+import org.luaj.vm2.lib.ZeroArgFunction;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -269,7 +271,7 @@ public final class LegacyActionWheel implements AutoCloseable {
             }
         }
 
-        currentPage.setSlotsShift(currentPage.slotsShift + (delta < 0 ? 2 : 0));
+        currentPage.setSlotsShiftInternal(currentPage.slotsShift + (delta < 0 ? 1 : -1));
         return true;
     }
 
@@ -371,6 +373,10 @@ public final class LegacyActionWheel implements AutoCloseable {
             return max / 8 + 1;
         }
 
+        private void setSlotsShiftInternal(int shift) {
+            slotsShift = Math.max(0, Math.min(shift, groupCount() - 1));
+        }
+
         private Action[] slots(int shift) {
             Action[] result = new Action[8];
             for (int i = 0; i < 8; i++) {
@@ -432,7 +438,7 @@ public final class LegacyActionWheel implements AutoCloseable {
                     int shift = argument(args, table, 1).checkint();
                     if (shift < 1)
                         throw new LuaError("slots shift must be greater than 0");
-                    slotsShift = Math.min(shift - 1, groupCount() - 1);
+                    setSlotsShiftInternal(shift - 1);
                     return table;
                 }
             }));
