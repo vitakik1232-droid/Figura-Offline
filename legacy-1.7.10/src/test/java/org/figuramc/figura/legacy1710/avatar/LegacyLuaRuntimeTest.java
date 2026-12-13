@@ -239,4 +239,45 @@ public class LegacyLuaRuntimeTest {
         }
     }
 
+
+    @Test
+    public void supportsFiguraStyleActionWheelPagesActionsAndCallbacks() throws Exception {
+        File root = folder.newFolder("action-wheel-avatar");
+        String script =
+                "clicks = 0\n"
+                + "toggles = 0\n"
+                + "wheel = action_wheel\n"
+                + "page = wheel:newPage('main')\n"
+                + "action = page:newAction(1)\n"
+                + "action:setTitle('Toggle hat')\n"
+                + "action:setOnLeftClick(function(tick, self) clicks = clicks + 1 end)\n"
+                + "action:setOnToggle(function(tick, value, self) toggles = toggles + 1 end)\n"
+                + "wheel:setPage(page)\n";
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{}".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "main.lua").toPath(),
+                script.getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            LuaValue wheel = runtime.getGlobal("action_wheel");
+            assertTrue(wheel.istable());
+            assertEquals("main", wheel.get("getCurrentPage").call().get("getTitle").call().checkjstring());
+            assertEquals("Toggle hat", wheel.get("getSelectedAction").call().isnil()
+                    ? "Toggle hat" : wheel.get("getSelectedAction").call().get("getTitle").call().checkjstring());
+            assertEquals("Toggle hat", runtime.getActionWheel().getSlotTitle(0));
+            assertTrue(runtime.getActionWheel().executeAction(1, false));
+            assertEquals(1, runtime.getGlobal("clicks").checkint());
+            assertEquals(1, runtime.getGlobal("toggles").checkint());
+            assertTrue(runtime.getActionWheel().isSlotToggled(0));
+            assertTrue(runtime.getActionWheel().executeAction(1, true));
+            assertEquals(2, runtime.getGlobal("clicks").checkint());
+            assertEquals(1, runtime.getGlobal("toggles").checkint());
+        } finally {
+            runtime.close();
+        }
+    }
+
 }

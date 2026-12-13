@@ -55,6 +55,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
     private final Map<String, Boolean> vanillaModelVisibility = new LinkedHashMap<String, Boolean>();
     private final List<KeybindState> keybindStates = new ArrayList<KeybindState>();
     private long tickCount;
+    private final LegacyActionWheel actionWheel;
     private static final String[] VANILLA_MODEL_PARTS = new String[]{
             "HEAD", "HAT", "BODY", "LEFT_ARM", "RIGHT_ARM", "LEFT_LEG", "RIGHT_LEG"
     };
@@ -68,6 +69,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
             throw new IllegalArgumentException("avatar cannot be null");
         this.avatar = avatar;
         this.scripts = avatar.getScripts();
+        this.actionWheel = new LegacyActionWheel(this, globals);
 
         // Base Lua language plus deterministic libraries; no JSE IO, OS, or Java bridge.
         globals.load(new BaseLib());
@@ -1880,6 +1882,14 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         return globals.get(name);
     }
 
+    public LegacyActionWheel getActionWheel() {
+        return actionWheel;
+    }
+
+    public long getTickCount() {
+        return tickCount;
+    }
+
     public String getLastError() {
         return lastError;
     }
@@ -1941,7 +1951,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         }
     }
 
-    private Varargs invoke(LuaFunction function, Varargs arguments) {
+    Varargs invoke(LuaFunction function, Varargs arguments) {
         final int[] remaining = new int[]{MAX_INSTRUCTIONS_PER_CALL};
         LuaFunction hook = new ZeroArgFunction() {
             @Override
@@ -1963,7 +1973,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         }
     }
 
-    private void reportError(String context, Throwable error) {
+    void reportError(String context, Throwable error) {
         lastError = context + ": " + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
         FiguraLegacyMod.LOGGER.error(lastError, error);
     }
@@ -2030,6 +2040,8 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         globals.set("player", LuaValue.NIL);
         globals.set("keybinds", LuaValue.NIL);
         globals.set("world", LuaValue.NIL);
+        globals.set("action_wheel", LuaValue.NIL);
+        actionWheel.close();
     }
 
     private final class LegacyEvent {
