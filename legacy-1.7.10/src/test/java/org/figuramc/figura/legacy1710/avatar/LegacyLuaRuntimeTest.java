@@ -269,6 +269,11 @@ public class LegacyLuaRuntimeTest {
             assertEquals("Toggle hat", wheel.get("getSelectedAction").call().isnil()
                     ? "Toggle hat" : wheel.get("getSelectedAction").call().get("getTitle").call().checkjstring());
             assertEquals("Toggle hat", runtime.getActionWheel().getSlotTitle(0));
+            assertTrue(wheel.get("getCurrentPage").call().get("getAction").isfunction());
+            LuaValue action = wheel.get("getCurrentPage").call().get("getAction").call(LuaValue.valueOf(1));
+            assertTrue(action.get("setItem").isfunction());
+            assertTrue(action.get("setHoverItem").isfunction());
+            assertTrue(action.get("setToggleItem").isfunction());
             runtime.getActionWheel().setSelected(0);
             assertEquals(1, wheel.get("getSelected").call().checkint());
             assertEquals("Toggle hat", wheel.get("getSelectedAction").call().get("getTitle").call().checkjstring());

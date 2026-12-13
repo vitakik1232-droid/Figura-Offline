@@ -3,6 +3,8 @@ package org.figuramc.figura.legacy1710.avatar;
 import org.luaj.vm2.*;
 import org.luaj.vm2.lib.VarArgFunction;
 import org.luaj.vm2.lib.ZeroArgFunction;
+import cpw.mods.fml.common.registry.GameRegistry;
+import net.minecraft.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -196,6 +198,17 @@ public final class LegacyActionWheel implements AutoCloseable {
         return action != null && action.toggled;
     }
 
+    public ItemStack getSlotItem(int slot, boolean hovered) {
+        WheelAction action = getActionAt(slot);
+        if (action == null)
+            return null;
+        if (hovered && action.hoverItem != null)
+            return action.hoverItem;
+        if (action.toggled && action.toggleItem != null)
+            return action.toggleItem;
+        return action.item;
+    }
+
     public int getSlotColor(int slot, boolean hovered) {
         WheelAction action = getActionAt(slot);
         if (action == null)
@@ -306,6 +319,46 @@ public final class LegacyActionWheel implements AutoCloseable {
 
     private static LuaValue methodResult(LuaTable table) {
         return table;
+    }
+
+    private static ItemStack parseItemStack(LuaValue value, String property) {
+        if (value.isnil())
+            return null;
+
+        String itemName;
+        int count = 1;
+        int metadata = 0;
+        if (value.isstring()) {
+            itemName = value.checkjstring();
+        } else if (value.istable()) {
+            LuaTable item = value.checktable();
+            LuaValue id = item.get("id");
+            if (id.isnil())
+                id = item.get("name");
+            if (!id.isstring())
+                throw new LuaError(property + " expects a registry id or item table with id/name");
+            itemName = id.checkjstring();
+            LuaValue countValue = item.get("count");
+            LuaValue metadataValue = item.get("meta");
+            if (countValue.isnumber())
+                count = countValue.checkint();
+            if (metadataValue.isnumber())
+                metadata = metadataValue.checkint();
+        } else {
+            throw new LuaError(property + " expects an item id string or item table");
+        }
+
+        if (itemName.trim().isEmpty())
+            throw new LuaError(property + " item id cannot be empty");
+        if (count < 1 || count > 64)
+            throw new LuaError(property + " item count must be between 1 and 64");
+        if (metadata < 0)
+            throw new LuaError(property + " item metadata cannot be negative");
+
+        ItemStack stack = GameRegistry.makeItemStack(itemName, metadata, count, null);
+        if (stack == null)
+            throw new LuaError("Unknown " + property + " item: " + itemName);
+        return stack;
     }
 
     private static float[] parseColor(Varargs args, LuaTable self) {
@@ -488,7 +541,9 @@ public final class LegacyActionWheel implements AutoCloseable {
         private float[] color;
         private float[] hoverColor;
         private float[] toggleColor;
-        private String iconText;
+        private ItemStack item;
+        private ItemStack hoverItem;
+        private ItemStack toggleItem;
         private boolean toggled;
 
         private WheelAction() {
@@ -580,12 +635,25 @@ public final class LegacyActionWheel implements AutoCloseable {
             table.set("onScroll", table.get("setOnScroll"));
             table.set("setItem", actionMethod(new ActionOperation() {
                 @Override public LuaValue invoke(Varargs args) {
-                    LuaValue value = argument(args, table, 1);
-                    iconText = value.isnil() ? null : value.tojstring();
+                    item = parseItemStack(argument(args, table, 1), "item");
                     return table;
                 }
             }));
             table.set("item", table.get("setItem"));
+            table.set("setHoverItem", actionMethod(new ActionOperation() {
+                @Override public LuaValue invoke(Varargs args) {
+                    hoverItem = parseItemStack(argument(args, table, 1), "hoverItem");
+                    return table;
+                }
+            }));
+            table.set("hoverItem", table.get("setHoverItem"));
+            table.set("setToggleItem", actionMethod(new ActionOperation() {
+                @Override public LuaValue invoke(Varargs args) {
+                    toggleItem = parseItemStack(argument(args, table, 1), "toggleItem");
+                    return table;
+                }
+            }));
+            table.set("toggleItem", table.get("setToggleItem"));
         }
 
         private LuaFunction callbackSetter(final String field) {

@@ -1,7 +1,10 @@
 package org.figuramc.figura.legacy1710.avatar;
 
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.resources.I18n;
+import net.minecraft.item.ItemStack;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
@@ -14,6 +17,7 @@ public final class LegacyActionWheelScreen extends GuiScreen {
     private static final double RING_RADIUS = 88d;
     private static final int SLOT_WIDTH = 92;
     private static final int SLOT_HEIGHT = 28;
+    private static final RenderItem ITEM_RENDERER = new RenderItem();
     private final LegacyActionWheel wheel;
 
     public LegacyActionWheelScreen(LegacyActionWheel wheel) {
@@ -51,17 +55,28 @@ public final class LegacyActionWheelScreen extends GuiScreen {
                     selected ? 0xFFFFFFFF : 0xAA05080C);
             drawRect(left, top, right, bottom, wheel.getSlotColor(i, selected));
 
+            ItemStack item = wheel.getSlotItem(i, selected);
+            int textCenterX = x;
+            int textMaxWidth = SLOT_WIDTH - 8;
+            if (item != null) {
+                RenderHelper.enableGUIStandardItemLighting();
+                ITEM_RENDERER.renderItemAndEffectIntoGUI(fontRendererObj,
+                        mc.getTextureManager(), item, left + 4, top + 6);
+                RenderHelper.disableStandardItemLighting();
+                textCenterX += 9;
+                textMaxWidth -= 22;
+            }
+
             String title = wheel.getSlotTitle(i);
             if (title == null || title.trim().isEmpty())
                 title = "—";
-            int maxWidth = SLOT_WIDTH - 8;
-            if (fontRendererObj.getStringWidth(title) > maxWidth) {
+            if (fontRendererObj.getStringWidth(title) > textMaxWidth) {
                 while (title.length() > 1
-                        && fontRendererObj.getStringWidth(title + "...") > maxWidth)
+                        && fontRendererObj.getStringWidth(title + "...") > textMaxWidth)
                     title = title.substring(0, title.length() - 1);
                 title += "...";
             }
-            drawCenteredString(fontRendererObj, title, x, y - 4, 0xFFFFFFFF);
+            drawCenteredString(fontRendererObj, title, textCenterX, y - 4, 0xFFFFFFFF);
         }
 
         String pageTitle = wheel.getCurrentPageTitle();
