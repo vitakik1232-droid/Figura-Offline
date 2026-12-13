@@ -181,11 +181,11 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         part.set("rot", vectorTable(state.rotation));
         part.set("scale", vectorTable(state.scale));
 
-        part.set("setPos", vectorSetter(part, state.position, false, false));
-        part.set("setPosition", vectorSetter(part, state.position, false, false));
-        part.set("setRot", vectorSetter(part, state.rotation, false, false));
-        part.set("setRotation", vectorSetter(part, state.rotation, false, false));
-        part.set("setScale", vectorSetter(part, state.scale, true, true));
+        part.set("setPos", vectorSetter(part, state.position, false, false, "pos"));
+        part.set("setPosition", vectorSetter(part, state.position, false, false, "pos"));
+        part.set("setRot", vectorSetter(part, state.rotation, false, false, "rot"));
+        part.set("setRotation", vectorSetter(part, state.rotation, false, false, "rot"));
+        part.set("setScale", vectorSetter(part, state.scale, true, true, "scale"));
 
         part.set("getPos", vectorGetter(state.position));
         part.set("getPosition", vectorGetter(state.position));
@@ -227,7 +227,8 @@ public final class LegacyLuaRuntime implements AutoCloseable {
     }
 
     private VarArgFunction vectorSetter(final LuaTable part, final float[] target,
-                                        final boolean uniformSingleValue, final boolean scaleValues) {
+                                        final boolean uniformSingleValue, final boolean scaleValues,
+                                        final String storageName) {
         return new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs args) {
@@ -259,12 +260,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                             target[i] = 1f;
                 }
 
-                if (target == partStateFor(part).position)
-                    part.set("pos", vectorTable(target));
-                else if (target == partStateFor(part).rotation)
-                    part.set("rot", vectorTable(target));
-                else
-                    part.set("scale", vectorTable(target));
+                part.set(storageName, vectorTable(target));
                 return part;
             }
         };
@@ -277,11 +273,6 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                 return vectorTable(target);
             }
         };
-    }
-
-    private ModelPartState partStateFor(LuaTable part) {
-        LuaValue id = part.get("uuid");
-        return id.isstring() ? modelPartStates.get(id.tojstring()) : null;
     }
 
     public boolean isModelPartVisible(String id) {
