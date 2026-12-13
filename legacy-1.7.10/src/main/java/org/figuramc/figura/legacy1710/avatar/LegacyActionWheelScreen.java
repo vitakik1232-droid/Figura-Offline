@@ -1,9 +1,8 @@
 package org.figuramc.figura.legacy1710.avatar;
 
 import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
-
-import java.io.IOException;
 
 /**
  * Lightweight radial action-wheel screen for the 1.7.10 client.
@@ -89,7 +88,7 @@ public final class LegacyActionWheelScreen extends GuiScreen {
     }
 
     @Override
-    protected void mouseClicked(int mouseX, int mouseY, int button) throws IOException {
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
         int selected = getHoveredSlot(mouseX, mouseY);
         wheel.setSelected(selected);
         if (selected >= 0) {
@@ -101,7 +100,7 @@ public final class LegacyActionWheelScreen extends GuiScreen {
     }
 
     @Override
-    public void handleMouseInput() throws IOException {
+    public void handleMouseInput() {
         super.handleMouseInput();
         int delta = Mouse.getEventDWheel();
         if (delta != 0)
@@ -109,7 +108,7 @@ public final class LegacyActionWheelScreen extends GuiScreen {
     }
 
     @Override
-    protected void keyTyped(char typedChar, int keyCode) throws IOException {
+    protected void keyTyped(char typedChar, int keyCode) {
         if (keyCode == 1 || keyCode == Keyboard.KEY_B) {
             mc.displayGuiScreen(null);
             return;
