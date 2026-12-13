@@ -8,6 +8,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Vec3;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.input.Mouse;
 import org.figuramc.figura.legacy1710.FiguraLegacyMod;
 import org.luaj.vm2.*;
 import org.luaj.vm2.compiler.LuaC;
@@ -19,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Stack;
 
@@ -43,6 +46,8 @@ public final class LegacyLuaRuntime implements AutoCloseable {
     private final Map<String, AnimationState> animations = new LinkedHashMap<String, AnimationState>();
     private final Map<String, ModelPartState> modelPartStates = new LinkedHashMap<String, ModelPartState>();
     private final Map<String, Boolean> vanillaModelVisibility = new LinkedHashMap<String, Boolean>();
+    private final List<KeybindState> keybindStates = new ArrayList<KeybindState>();
+    private long tickCount;
     private static final String[] VANILLA_MODEL_PARTS = new String[]{
             "HEAD", "HAT", "BODY", "LEFT_ARM", "RIGHT_ARM", "LEFT_LEG", "RIGHT_LEG"
     };
@@ -83,6 +88,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
 
         installCoreGlobals();
         installPlayerGlobals();
+        installKeybindGlobals();
         installModelGlobals();
         installVanillaModelGlobals();
         installAnimationGlobals();
@@ -391,6 +397,318 @@ public final class LegacyLuaRuntime implements AutoCloseable {
 
     private interface PlayerLuaMethod {
         LuaValue invoke(EntityPlayerSP player, Varargs args);
+    }
+
+
+    /**
+     * Per-avatar keybinds. Input is polled on the client tick and callbacks
+     * are executed through the same instruction-limited Lua invocation path.
+     */
+    private void installKeybindGlobals() {
+        final LuaTable keybinds = new LuaTable();
+        keybinds.set("newKeybind", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                int start = args.arg1() == keybinds ? 2 : 1;
+                String name = args.arg(start).checkjstring();
+                LuaValue keyValue = args.arg(start + 1);
+                KeySpec key = keyValue.isnil() ? KeySpec.unknown() : KeySpec.parse(keyValue);
+                LuaValue guiValue = args.arg(start + 2);
+                boolean gui = !guiValue.isnil() && guiValue.checkboolean();
+                return createKeybind(name, key, gui);
+            }
+        });
+        keybinds.set("of", keybinds.get("newKeybind"));
+        keybinds.set("getKeybinds", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                LuaTable result = new LuaTable();
+                for (KeybindState state : keybindStates)
+                    result.set(state.name, state.table);
+                return result;
+            }
+        });
+        globals.set("keybinds", keybinds);
+    }
+
+    private LuaTable createKeybind(final String name, KeySpec key, boolean gui) {
+        if (name == null || name.trim().isEmpty())
+            throw new LuaError("keybind name cannot be empty");
+
+        final KeybindState state = new KeybindState(name, key, gui);
+        final LuaTable table = new LuaTable();
+        state.table = table;
+
+        table.set("name", LuaValue.valueOf(name));
+        table.set("enabled", LuaValue.TRUE);
+        table.set("gui", LuaValue.valueOf(gui));
+        table.set("setKey", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                LuaValue value = lastArgument(args);
+                binding.key = KeySpec.parse(value);
+                return binding.table;
+            }
+        }));
+        table.set("key", table.get("setKey"));
+        table.set("getKey", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.key.serialized);
+            }
+        }));
+        table.set("getKeyName", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.key.displayName);
+            }
+        }));
+        table.set("getID", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.key.code);
+            }
+        }));
+        table.set("getName", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.name);
+            }
+        }));
+        table.set("isDefault", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.key.equals(binding.defaultKey));
+            }
+        }));
+        table.set("isPressed", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.down);
+            }
+        }));
+        table.set("isEnabled", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.enabled);
+            }
+        }));
+        table.set("setEnabled", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                binding.enabled = lastArgument(args).checkboolean();
+                binding.table.set("enabled", LuaValue.valueOf(binding.enabled));
+                return binding.table;
+            }
+        }));
+        table.set("enabled", table.get("setEnabled"));
+        table.set("isGuiEnabled", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                return LuaValue.valueOf(binding.gui);
+            }
+        }));
+        table.set("setGUI", keybindMethod(state, new KeybindOperation() {
+            @Override
+            public LuaValue invoke(KeybindState binding, Varargs args) {
+                binding.gui = lastArgument(args).checkboolean();
+                binding.table.set("gui", LuaValue.valueOf(binding.gui));
+                return binding.table;
+            }
+        }));
+        table.set("gui", table.get("setGUI"));
+        table.set("setOnPress", keybindCallbackSetter(state, "press"));
+        table.set("onPress", table.get("setOnPress"));
+        table.set("setOnRelease", keybindCallbackSetter(state, "release"));
+        table.set("onRelease", table.get("setOnRelease"));
+
+        keybindStates.add(state);
+        return table;
+    }
+
+    private LuaFunction keybindCallbackSetter(final KeybindState state, final String field) {
+        return new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                LuaValue callback = lastArgument(args);
+                if (!callback.isnil() && !callback.isfunction())
+                    throw new LuaError("keybind." + field + " expects a function or nil");
+                state.table.set(field, callback);
+                return state.table;
+            }
+        };
+    }
+
+    private LuaFunction keybindMethod(final KeybindState state, final KeybindOperation operation) {
+        return new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                return operation.invoke(state, args);
+            }
+        };
+    }
+
+    private static LuaValue lastArgument(Varargs args) {
+        return args.narg() == 0 ? LuaValue.NIL : args.arg(args.narg());
+    }
+
+    private void updateKeybinds() {
+        if (keybindStates.isEmpty())
+            return;
+
+        Minecraft minecraft = Minecraft.getMinecraft();
+        boolean guiOpen = minecraft != null && minecraft.currentScreen != null;
+        int modifiers = getKeyModifiers();
+
+        for (KeybindState state : new ArrayList<KeybindState>(keybindStates)) {
+            boolean allowed = state.enabled && (state.gui || !guiOpen);
+            boolean pressed = allowed && state.key.isDown();
+            if (pressed == state.down)
+                continue;
+
+            state.down = pressed;
+            String callbackName = pressed ? "press" : "release";
+            LuaValue callback = state.table.get(callbackName);
+            if (!callback.isfunction())
+                continue;
+
+            try {
+                invoke(callback.checkfunction(), LuaValue.varargsOf(new LuaValue[]{
+                        LuaValue.valueOf(tickCount),
+                        LuaValue.valueOf(modifiers),
+                        state.table
+                }));
+            } catch (Throwable error) {
+                reportError("keybind." + state.name + "." + callbackName + " callback failed", error);
+                state.table.set(callbackName, LuaValue.NIL);
+            }
+        }
+    }
+
+    private static int getKeyModifiers() {
+        int modifiers = 0;
+        if (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT) || Keyboard.isKeyDown(Keyboard.KEY_RSHIFT))
+            modifiers |= 1;
+        if (Keyboard.isKeyDown(Keyboard.KEY_LCONTROL) || Keyboard.isKeyDown(Keyboard.KEY_RCONTROL))
+            modifiers |= 2;
+        if (Keyboard.isKeyDown(Keyboard.KEY_LMENU) || Keyboard.isKeyDown(Keyboard.KEY_RMENU))
+            modifiers |= 4;
+        return modifiers;
+    }
+
+    private interface KeybindOperation {
+        LuaValue invoke(KeybindState state, Varargs args);
+    }
+
+    private static final class KeybindState {
+        private final String name;
+        private final KeySpec defaultKey;
+        private KeySpec key;
+        private LuaTable table;
+        private boolean down;
+        private boolean enabled = true;
+        private boolean gui;
+
+        private KeybindState(String name, KeySpec key, boolean gui) {
+            this.name = name;
+            this.key = key;
+            this.defaultKey = key;
+            this.gui = gui;
+        }
+    }
+
+    private static final class KeySpec {
+        private final boolean mouse;
+        private final int code;
+        private final String serialized;
+        private final String displayName;
+
+        private KeySpec(boolean mouse, int code, String serialized, String displayName) {
+            this.mouse = mouse;
+            this.code = code;
+            this.serialized = serialized;
+            this.displayName = displayName;
+        }
+
+        private static KeySpec unknown() {
+            return new KeySpec(false, 0, "key.keyboard.unknown", "Unknown");
+        }
+
+        private static KeySpec parse(LuaValue value) {
+            if (value.isnumber()) {
+                int code = value.checkint();
+                if (code < 0 || code > 255)
+                    throw new LuaError("keyboard key code must be between 0 and 255");
+                if (code == 0)
+                    return unknown();
+                String keyName = Keyboard.getKeyName(code);
+                return new KeySpec(false, code,
+                        "key.keyboard." + keyName.toLowerCase(Locale.ROOT), keyName);
+            }
+            if (!value.isstring())
+                throw new LuaError("keybind key must be a key name or numeric key code");
+
+            String raw = value.checkjstring().trim().toLowerCase(Locale.ROOT);
+            if (raw.startsWith("key.mouse.")) {
+                String buttonName = raw.substring("key.mouse.".length());
+                int button;
+                if ("left".equals(buttonName)) button = 0;
+                else if ("right".equals(buttonName)) button = 1;
+                else if ("middle".equals(buttonName)) button = 2;
+                else {
+                    try {
+                        button = Integer.parseInt(buttonName) - 1;
+                    } catch (NumberFormatException error) {
+                        throw new LuaError("Invalid mouse key: " + raw);
+                    }
+                }
+                if (button < 0 || button > 7)
+                    throw new LuaError("Mouse button must be between 1 and 8");
+                String canonical = button == 0 ? "left" : button == 1 ? "right"
+                        : button == 2 ? "middle" : String.valueOf(button + 1);
+                return new KeySpec(true, button, "key.mouse." + canonical,
+                        "Mouse " + (button + 1));
+            }
+
+            if (raw.startsWith("key.keyboard."))
+                raw = raw.substring("key.keyboard.".length());
+            if ("unknown".equals(raw) || "none".equals(raw))
+                return unknown();
+
+            String lookup = raw;
+            if ("left.shift".equals(lookup) || "leftshift".equals(lookup)) lookup = "LSHIFT";
+            else if ("right.shift".equals(lookup) || "rightshift".equals(lookup)) lookup = "RSHIFT";
+            else if ("left.control".equals(lookup) || "left.ctrl".equals(lookup)) lookup = "LCONTROL";
+            else if ("right.control".equals(lookup) || "right.ctrl".equals(lookup)) lookup = "RCONTROL";
+            else if ("left.alt".equals(lookup)) lookup = "LMENU";
+            else if ("right.alt".equals(lookup)) lookup = "RMENU";
+            else if ("escape".equals(lookup) || "esc".equals(lookup)) lookup = "ESCAPE";
+            else if ("enter".equals(lookup)) lookup = "RETURN";
+            else lookup = lookup.replace(".", "").toUpperCase(Locale.ROOT);
+
+            int code = Keyboard.getKeyIndex(lookup);
+            if (code == 0)
+                throw new LuaError("Invalid keyboard key: " + raw);
+            String display = Keyboard.getKeyName(code);
+            return new KeySpec(false, code, "key.keyboard." + raw, display);
+        }
+
+        private boolean isDown() {
+            return mouse ? Mouse.isButtonDown(code) : code > 0 && Keyboard.isKeyDown(code);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof KeySpec))
+                return false;
+            KeySpec key = (KeySpec) other;
+            return mouse == key.mouse && code == key.code;
+        }
+
+        @Override
+        public int hashCode() {
+            return (mouse ? 31 : 0) + code;
+        }
     }
 
     private void installModelGlobals() {
@@ -846,7 +1164,9 @@ public final class LegacyLuaRuntime implements AutoCloseable {
             }
         }
 
+        tickCount++;
         fire("TICK");
+        updateKeybinds();
     }
 
     public void worldTick() {
@@ -1007,6 +1327,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         animations.clear();
         modelPartStates.clear();
         vanillaModelVisibility.clear();
+        keybindStates.clear();
         loadedScripts.clear();
         loadingScripts.clear();
         globals.set("avatar", LuaValue.NIL);
@@ -1015,6 +1336,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         globals.set("animations", LuaValue.NIL);
         globals.set("vanilla_model", LuaValue.NIL);
         globals.set("player", LuaValue.NIL);
+        globals.set("keybinds", LuaValue.NIL);
     }
 
     private final class LegacyEvent {

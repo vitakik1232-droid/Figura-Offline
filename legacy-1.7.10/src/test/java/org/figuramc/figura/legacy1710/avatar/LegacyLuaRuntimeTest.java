@@ -167,4 +167,39 @@ public class LegacyLuaRuntimeTest {
         }
     }
 
+
+    @Test
+    public void exposesFiguraStyleKeybinds() throws Exception {
+        File root = folder.newFolder("keybind-api-avatar");
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{}".getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            LuaValue keybinds = runtime.getGlobal("keybinds");
+            assertTrue(keybinds.istable());
+            assertTrue(keybinds.get("newKeybind").isfunction());
+
+            LuaValue binding = keybinds.get("newKeybind").invoke(
+                    LuaValue.varargsOf(new LuaValue[]{
+                            keybinds,
+                            LuaValue.valueOf("Toggle Hat"),
+                            LuaValue.valueOf("key.keyboard.h"),
+                            LuaValue.TRUE
+                    })).arg1();
+
+            assertEquals("Toggle Hat", binding.get("getName").call().checkjstring());
+            assertEquals("key.keyboard.h", binding.get("getKey").call().checkjstring());
+            assertTrue(binding.get("isGuiEnabled").call().checkboolean());
+            assertTrue(binding.get("isEnabled").call().checkboolean());
+            binding.get("setEnabled").call(LuaValue.FALSE);
+            assertFalse(binding.get("isEnabled").call().checkboolean());
+            assertTrue(keybinds.get("getKeybinds").call().get("Toggle Hat").istable());
+        } finally {
+            runtime.close();
+        }
+    }
+
 }
