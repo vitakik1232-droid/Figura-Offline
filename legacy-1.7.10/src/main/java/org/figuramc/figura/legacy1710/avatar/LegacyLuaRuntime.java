@@ -583,7 +583,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                 }
 
                 for (int axis = 0; axis < 3; axis++) {
-                    if (max[axis] - min[axis] > 8)
+                    if ((long) max[axis] - (long) min[axis] > 8L)
                         throw new LuaError("world.getBlocks region is limited to 9 blocks per axis");
                 }
 
@@ -599,10 +599,10 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                 }
 
                 int index = 1;
-                for (int x = min[0]; x <= max[0]; x++) {
-                    for (int y = min[1]; y <= max[1]; y++) {
-                        for (int z = min[2]; z <= max[2]; z++) {
-                            blocks.set(index++, createBlockStateTable(world, x, y, z));
+                for (long x = min[0]; x <= (long) max[0]; x++) {
+                    for (long y = min[1]; y <= (long) max[1]; y++) {
+                        for (long z = min[2]; z <= (long) max[2]; z++) {
+                            blocks.set(index++, createBlockStateTable(world, (int) x, (int) y, (int) z));
                         }
                     }
                 }
