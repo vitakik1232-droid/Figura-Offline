@@ -37,6 +37,20 @@ jobs:
         working-directory: legacy-1.7.10
         run: gradle --no-daemon clean setupDecompWorkspace build
 
+      - name: Print test reports on failure
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          reports=(legacy-1.7.10/build/test-results/test/*.xml)
+          if ((${#reports[@]})); then
+            for report in "${reports[@]}"; do
+              echo "===== $report ====="
+              cat "$report"
+            done
+          else
+            echo "No JUnit XML reports were produced."
+          fi
       - name: Upload legacy jar
         uses: actions/upload-artifact@v4
         with:
