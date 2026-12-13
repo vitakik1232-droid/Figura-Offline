@@ -26,12 +26,12 @@ jobs:
           distribution: temurin
           java-version: "8"
 
-      - name: Install Gradle 2.14.1
+      - name: Install Gradle 4.4.1
         shell: bash
         run: |
-          curl --retry 3 --retry-delay 2 -fsSL https://services.gradle.org/distributions/gradle-2.14.1-bin.zip -o /tmp/gradle.zip
+          curl --retry 3 --retry-delay 2 -fsSL https://services.gradle.org/distributions/gradle-4.4.1-bin.zip -o /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d "$HOME"
-          echo "$HOME/gradle-2.14.1/bin" >> "$GITHUB_PATH"
+          echo "$HOME/gradle-4.4.1/bin" >> "$GITHUB_PATH"
 
       - name: Build Forge 1.7.10
         working-directory: legacy-1.7.10
