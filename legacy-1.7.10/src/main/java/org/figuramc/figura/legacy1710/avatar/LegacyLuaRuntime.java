@@ -340,13 +340,14 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         part.set("getVisible", new ZeroArgFunction() {
             @Override
             public LuaValue call() {
-                if ("PLAYER".equals(name)) {
+                String partName = part.get("name").checkjstring();
+                if ("PLAYER".equals(partName)) {
                     for (String vanillaPart : VANILLA_MODEL_PARTS)
                         if (!isVanillaModelPartVisible(vanillaPart))
                             return LuaValue.FALSE;
                     return LuaValue.TRUE;
                 }
-                return LuaValue.valueOf(isVanillaModelPartVisible(name));
+                return LuaValue.valueOf(isVanillaModelPartVisible(partName));
             }
         });
         part.set("isVisible", part.get("getVisible"));
