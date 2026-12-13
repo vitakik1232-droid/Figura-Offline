@@ -28,6 +28,7 @@ The first target is Figura's client-side functionality, not backend transport:
 - A Minecraft-independent Blockbench data model and JSON parser.
 - Parsing for cube elements, mesh vertices/faces, texture channels, nested outliner groups and animation source data.
 - Local folder loading for `avatar.json`, `.bbmodel`, `.lua` and `.ogg` assets.
-- Tests for model parsing and folder loading.
+- A per-avatar LuaJ runtime with script modules, Figura-style event registration, model/metadata globals and per-callback instruction limits.
+- Tests for model parsing, folder loading, Lua modules and lifecycle events.
 
-The parser does not yet execute Lua or render models. Those are the next client-side milestones.
+The parser and local Lua runtime are implemented, but model rendering, the full Figura API surface and animation playback are still being ported.

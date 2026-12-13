@@ -42,9 +42,12 @@ processResources {
 
 repositories {
     mavenCentral()
+    maven { url 'https://jitpack.io' }
 }
 
 dependencies {
+    implementation 'com.github.FiguraMC.luaj:luaj-core:3.0.8-figura'
+    implementation 'com.github.FiguraMC.luaj:luaj-jse:3.0.8-figura'
     testCompile 'junit:junit:4.13.2'
 }
 

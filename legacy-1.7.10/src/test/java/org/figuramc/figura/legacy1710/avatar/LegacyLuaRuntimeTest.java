@@ -1,0 +1,65 @@
+package org.figuramc.figura.legacy1710.avatar;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+import static org.junit.Assert.*;
+
+public class LegacyLuaRuntimeTest {
+    @Rule
+    public final TemporaryFolder folder = new TemporaryFolder();
+
+    @Test
+    public void loadsModulesAndRunsFiguraStyleEvents() throws Exception {
+        File root = folder.newFolder("lua-avatar");
+        String main =
+                "local module = require('module')\n"
+                + "events.INIT:register(function() initialized = true end)\n"
+                + "events.TICK:register(function() ticks = (ticks or 0) + module.value end)\n";
+        String module = "return { value = 5 }\n";
+        Files.write(new File(root, "main.lua").toPath(), main.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "module.lua").toPath(), module.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{\"name\":\"Lua Test\"}".getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            assertTrue(runtime.getGlobal("initialized").checkboolean());
+            runtime.tick();
+            assertEquals(5, runtime.getGlobal("ticks").checkint());
+            assertEquals("Lua Test", runtime.getGlobal("avatar").get("name").checkjstring());
+            assertTrue(runtime.getGlobal("io").isnil());
+            assertTrue(runtime.getGlobal("os").isnil());
+            assertTrue(runtime.getGlobal("debug").isnil());
+            assertTrue(runtime.getGlobal("loadfile").isnil());
+        } finally {
+            runtime.close();
+        }
+    }
+
+    @Test
+    public void rejectsCircularRequire() throws Exception {
+        File root = folder.newFolder("circular-avatar");
+        Files.write(new File(root, "a.lua").toPath(),
+                "return require('b')".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "b.lua").toPath(),
+                "return require('a')".getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertFalse(runtime.initialize());
+            assertNotNull(runtime.getLastError());
+            assertTrue(runtime.getLastError().contains("Circular require"));
+        } finally {
+            runtime.close();
+        }
+    }
+}

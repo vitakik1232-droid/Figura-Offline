@@ -1,0 +1,551 @@
+package org.figuramc.figura.legacy1710.avatar;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import org.figuramc.figura.legacy1710.FiguraLegacyMod;
+import org.luaj.vm2.*;
+import org.luaj.vm2.compiler.LuaC;
+import org.luaj.vm2.lib.*;
+import org.luaj.vm2.lib.jse.JseMathLib;
+import org.luaj.vm2.lib.jse.JseStringLib;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Stack;
+
+/**
+ * Per-avatar Lua runtime for the legacy client.
+ *
+ * Only Lua's language and data libraries are installed. File, OS, Java bridge,
+ * package and debug globals are not exposed to avatar scripts. The debug hook
+ * is retained privately to enforce an instruction budget on every callback.
+ */
+public final class LegacyLuaRuntime implements AutoCloseable {
+    private static final int HOOK_INTERVAL = 1000;
+    private static final int MAX_INSTRUCTIONS_PER_CALL = 250000;
+
+    private final LegacyAvatarPackage avatar;
+    private final Globals globals = new Globals();
+    private final LuaFunction setHookFunction;
+    private final Map<String, String> scripts;
+    private final Map<String, LuaValue> loadedScripts = new LinkedHashMap<String, LuaValue>();
+    private final Stack<String> loadingScripts = new Stack<String>();
+    private final Map<String, LegacyEvent> events = new LinkedHashMap<String, LegacyEvent>();
+    private final Map<String, AnimationState> animations = new LinkedHashMap<String, AnimationState>();
+
+    private boolean initialized;
+    private boolean closed;
+    private String lastError;
+
+    public LegacyLuaRuntime(LegacyAvatarPackage avatar) {
+        if (avatar == null)
+            throw new IllegalArgumentException("avatar cannot be null");
+        this.avatar = avatar;
+        this.scripts = avatar.getScripts();
+
+        // Base Lua language plus deterministic libraries; no JSE IO, OS, or Java bridge.
+        globals.load(new BaseLib());
+        globals.load(new Bit32Lib());
+        globals.load(new TableLib());
+        globals.load(new StringLib());
+        globals.load(new CoroutineLib());
+        globals.load(new JseStringLib());
+        globals.load(new JseMathLib());
+        LuaC.install(globals);
+
+        // Keep the debug hook privately for instruction accounting, then hide it.
+        globals.load(new DebugLib());
+        LuaValue debug = globals.get("debug");
+        this.setHookFunction = debug.get("sethook").checkfunction();
+        globals.set("debug", LuaValue.NIL);
+
+        // These BaseLib helpers are not needed by Figura scripts and may load arbitrary files.
+        globals.set("dofile", LuaValue.NIL);
+        globals.set("loadfile", LuaValue.NIL);
+        globals.set("io", LuaValue.NIL);
+        globals.set("os", LuaValue.NIL);
+        globals.set("luajava", LuaValue.NIL);
+        globals.set("package", LuaValue.NIL);
+
+        installCoreGlobals();
+        installModelGlobals();
+        installAnimationGlobals();
+        installEvents();
+        installScriptFunctions();
+    }
+
+    private void installCoreGlobals() {
+        LuaTable avatarTable = new LuaTable();
+        JsonObject metadata = avatar.getMetadata();
+        for (Map.Entry<String, JsonElement> entry : metadata.entrySet())
+            avatarTable.set(entry.getKey(), jsonToLua(entry.getValue()));
+        avatarTable.set("name", avatarTable.get("name").isnil()
+                ? LuaValue.valueOf(avatar.getSourceDirectory().getFileName().toString())
+                : avatarTable.get("name"));
+        globals.set("avatar", avatarTable);
+
+        globals.set("print", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                StringBuilder message = new StringBuilder();
+                for (int i = 1; i <= args.narg(); i++) {
+                    if (i > 1)
+                        message.append('\t');
+                    message.append(args.arg(i).tojstring());
+                }
+                FiguraLegacyMod.LOGGER.info("[Figura Lua] {}", message.toString());
+                return LuaValue.NIL;
+            }
+        });
+
+        globals.set("log", globals.get("print"));
+    }
+
+    private void installModelGlobals() {
+        LuaTable models = new LuaTable();
+        boolean first = true;
+        LuaTable firstModel = new LuaTable();
+
+        for (LegacyAvatarModel model : avatar.getModels()) {
+            LuaTable modelTable = new LuaTable();
+            modelTable.set("name", LuaValue.valueOf(model.getName()));
+            modelTable.set("texture_width", LuaValue.valueOf(model.getTextureWidth()));
+            modelTable.set("texture_height", LuaValue.valueOf(model.getTextureHeight()));
+
+            for (LegacyAvatarModel.Node node : model.getOutliner())
+                addModelNode(modelTable, node);
+
+            models.set(model.getName(), modelTable);
+            if (first) {
+                firstModel = modelTable;
+                first = false;
+            }
+        }
+
+        globals.set("models", models);
+        // Convenience alias for the first Blockbench model in a multi-model avatar.
+        globals.set("model", firstModel);
+    }
+
+    private void addModelNode(LuaTable parent, LegacyAvatarModel.Node node) {
+        if (node.isGroup()) {
+            LegacyAvatarModel.Group group = node.getGroup();
+            LuaTable part = new LuaTable();
+            part.set("name", LuaValue.valueOf(group.getName()));
+            part.set("uuid", LuaValue.valueOf(group.getId()));
+            part.set("type", LuaValue.valueOf("GROUP"));
+            part.set("visible", LuaValue.valueOf(group.isVisible()));
+            part.set("origin", vectorTable(group.getOrigin()));
+            part.set("rotation", vectorTable(group.getRotation()));
+            for (LegacyAvatarModel.Node child : node.getChildren())
+                addModelNode(part, child);
+            parent.set(group.getName(), part);
+            return;
+        }
+
+        LegacyAvatarModel.Element element = node.getElement();
+        LuaTable part = new LuaTable();
+        part.set("name", LuaValue.valueOf(element.getName()));
+        part.set("uuid", LuaValue.valueOf(element.getId()));
+        part.set("type", LuaValue.valueOf(element.getType().name()));
+        part.set("visible", LuaValue.valueOf(element.isVisible()));
+        part.set("from", vectorTable(element.getFrom()));
+        part.set("to", vectorTable(element.getTo()));
+        part.set("pivot", vectorTable(element.getPivot()));
+        part.set("rotation", vectorTable(element.getRotation()));
+        part.set("inflate", LuaValue.valueOf(element.getInflate()));
+        parent.set(element.getName(), part);
+    }
+
+    private static LuaTable vectorTable(float[] values) {
+        LuaTable table = new LuaTable();
+        for (int i = 0; i < values.length; i++)
+            table.set(i + 1, LuaValue.valueOf(values[i]));
+        return table;
+    }
+
+    private void installAnimationGlobals() {
+        LuaTable animationTable = new LuaTable();
+        for (LegacyAvatarModel model : avatar.getModels()) {
+            for (LegacyAvatarModel.Animation animation : model.getAnimations()) {
+                String key = animation.getName();
+                if (animations.containsKey(key))
+                    key = model.getName() + "." + key;
+                AnimationState state = new AnimationState(animation.getName(), animation.getLoop(), animation.getLength());
+                animations.put(key, state);
+                animationTable.set(key, createAnimationTable(state));
+            }
+        }
+        globals.set("animations", animationTable);
+    }
+
+    private LuaTable createAnimationTable(final AnimationState state) {
+        final LuaTable table = new LuaTable();
+        table.set("name", LuaValue.valueOf(state.name));
+        table.set("length", LuaValue.valueOf(state.length));
+        table.set("loop", LuaValue.valueOf(state.loop));
+        table.set("playing", LuaValue.FALSE);
+
+        table.set("play", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                state.playing = true;
+                state.time = 0f;
+                table.set("playing", LuaValue.TRUE);
+                return table;
+            }
+        });
+        table.set("stop", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                state.playing = false;
+                table.set("playing", LuaValue.FALSE);
+                return table;
+            }
+        });
+        table.set("isPlaying", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(state.playing);
+            }
+        });
+        table.set("getTime", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(state.time);
+            }
+        });
+        table.set("setTime", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue value) {
+                state.time = Math.max(0f, value.checknumber().tofloat());
+                return table;
+            }
+        });
+        table.set("setSpeed", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue value) {
+                state.speed = value.checknumber().tofloat();
+                return table;
+            }
+        });
+        return table;
+    }
+
+    private void installEvents() {
+        LuaTable eventRoot = new LuaTable();
+        registerEvent(eventRoot, "INIT");
+        registerEvent(eventRoot, "TICK");
+        registerEvent(eventRoot, "WORLD_TICK");
+        registerEvent(eventRoot, "RENDER");
+        registerEvent(eventRoot, "RENDER_WORLD");
+        globals.set("events", eventRoot);
+    }
+
+    private void registerEvent(LuaTable root, final String name) {
+        final LegacyEvent event = new LegacyEvent(name);
+        events.put(name, event);
+
+        final LuaTable eventTable = new LuaTable();
+        eventTable.set("name", LuaValue.valueOf(name));
+        eventTable.set("register", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                LuaValue callback = args.arg(args.narg());
+                if (!callback.isfunction())
+                    throw new LuaError("events." + name + ":register expects a function");
+                event.register(callback.checkfunction());
+                return eventTable;
+            }
+        });
+        eventTable.set("remove", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                LuaValue callback = args.arg(args.narg());
+                if (callback.isfunction())
+                    event.remove(callback.checkfunction());
+                return eventTable;
+            }
+        });
+        eventTable.set("clear", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                event.clear();
+                return eventTable;
+            }
+        });
+        root.set(name, eventTable);
+    }
+
+    private void installScriptFunctions() {
+        globals.set("require", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue argument) {
+                return requireScript(normalizeScriptName(argument.checkjstring()));
+            }
+        });
+
+        globals.set("getScript", new OneArgFunction() {
+            @Override
+            public LuaValue call(LuaValue argument) {
+                String key = normalizeScriptName(argument.checkjstring());
+                String source = scripts.get(key);
+                return source == null ? LuaValue.NIL : LuaValue.valueOf(source);
+            }
+        });
+
+        globals.set("getScripts", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                LuaTable result = new LuaTable();
+                for (Map.Entry<String, String> entry : scripts.entrySet())
+                    result.set(entry.getKey(), LuaValue.valueOf(entry.getValue()));
+                return result;
+            }
+        });
+    }
+
+    public boolean initialize() {
+        ensureOpen();
+        if (initialized)
+            return true;
+
+        try {
+            for (String script : scripts.keySet())
+                requireScript(script);
+            fire("INIT");
+            initialized = true;
+            return true;
+        } catch (Throwable error) {
+            reportError("Avatar initialization failed", error);
+            return false;
+        }
+    }
+
+    public void tick() {
+        if (closed || !initialized)
+            return;
+
+        for (AnimationState state : animations.values()) {
+            if (!state.playing)
+                continue;
+            state.time += 0.05f * state.speed;
+            if (state.length > 0f && state.time >= state.length) {
+                if ("loop".equalsIgnoreCase(state.loop) || "loopback".equalsIgnoreCase(state.loop))
+                    state.time %= state.length;
+                else {
+                    state.time = state.length;
+                    state.playing = false;
+                }
+            }
+        }
+
+        fire("TICK");
+    }
+
+    public void worldTick() {
+        if (!closed && initialized)
+            fire("WORLD_TICK");
+    }
+
+    public void render(float partialTick) {
+        if (!closed && initialized)
+            fire("RENDER", LuaValue.valueOf(partialTick));
+    }
+
+    public void renderWorld(float partialTick) {
+        if (!closed && initialized)
+            fire("RENDER_WORLD", LuaValue.valueOf(partialTick));
+    }
+
+    public LuaValue getGlobal(String name) {
+        return globals.get(name);
+    }
+
+    public String getLastError() {
+        return lastError;
+    }
+
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    private void fire(String name, LuaValue... arguments) {
+        LegacyEvent event = events.get(name);
+        if (event == null)
+            return;
+        event.fire(LuaValue.varargsOf(arguments));
+    }
+
+    private LuaValue requireScript(String name) {
+        LuaValue cached = loadedScripts.get(name);
+        if (cached != null)
+            return cached;
+        if (loadingScripts.contains(name))
+            throw new LuaError("Circular require detected for " + name);
+
+        String source = scripts.get(name);
+        if (source == null)
+            throw new LuaError("Script not found: " + name);
+
+        loadingScripts.push(name);
+        try {
+            LuaValue chunk = globals.load(source, name);
+            String directory = "";
+            int dot = name.lastIndexOf('.');
+            if (dot >= 0)
+                directory = name.substring(0, dot);
+            String fileName = dot >= 0 ? name.substring(dot + 1) : name;
+
+            Varargs result = invoke(chunk.checkfunction(), LuaValue.varargsOf(new LuaValue[]{
+                    LuaValue.valueOf(directory), LuaValue.valueOf(fileName)
+            }));
+            LuaValue value = result.narg() == 0 || result.arg1().isnil() ? LuaValue.TRUE : result.arg1();
+            loadedScripts.put(name, value);
+            return value;
+        } finally {
+            loadingScripts.pop();
+        }
+    }
+
+    private Varargs invoke(LuaFunction function, Varargs arguments) {
+        final int[] remaining = new int[]{MAX_INSTRUCTIONS_PER_CALL};
+        LuaFunction hook = new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                remaining[0] -= HOOK_INTERVAL;
+                if (remaining[0] <= 0)
+                    throw new LuaError("Figura script instruction limit exceeded");
+                return LuaValue.NIL;
+            }
+        };
+
+        setHookFunction.invoke(LuaValue.varargsOf(new LuaValue[]{
+                hook, LuaValue.valueOf(""), LuaValue.valueOf(HOOK_INTERVAL)
+        }));
+        try {
+            return function.invoke(arguments);
+        } finally {
+            setHookFunction.call(LuaValue.NIL);
+        }
+    }
+
+    private void reportError(String context, Throwable error) {
+        lastError = context + ": " + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage());
+        FiguraLegacyMod.LOGGER.error(lastError, error);
+    }
+
+    private static String normalizeScriptName(String value) {
+        String result = value.replace('\\', '.').replace('/', '.');
+        while (result.startsWith("."))
+            result = result.substring(1);
+        if (result.toLowerCase().endsWith(".lua"))
+            result = result.substring(0, result.length() - 4);
+        return result;
+    }
+
+    private static LuaValue jsonToLua(JsonElement json) {
+        if (json == null || json.isJsonNull())
+            return LuaValue.NIL;
+        if (json.isJsonPrimitive()) {
+            JsonPrimitive primitive = json.getAsJsonPrimitive();
+            if (primitive.isBoolean())
+                return LuaValue.valueOf(primitive.getAsBoolean());
+            if (primitive.isNumber())
+                return LuaValue.valueOf(primitive.getAsDouble());
+            return LuaValue.valueOf(primitive.getAsString());
+        }
+        if (json.isJsonArray()) {
+            LuaTable table = new LuaTable();
+            JsonArray array = json.getAsJsonArray();
+            for (int i = 0; i < array.size(); i++)
+                table.set(i + 1, jsonToLua(array.get(i)));
+            return table;
+        }
+        if (json.isJsonObject()) {
+            LuaTable table = new LuaTable();
+            for (Map.Entry<String, JsonElement> entry : json.getAsJsonObject().entrySet())
+                table.set(entry.getKey(), jsonToLua(entry.getValue()));
+            return table;
+        }
+        return LuaValue.NIL;
+    }
+
+    private void ensureOpen() {
+        if (closed)
+            throw new IllegalStateException("Lua runtime is closed");
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        initialized = false;
+        for (LegacyEvent event : events.values())
+            event.clear();
+        events.clear();
+        animations.clear();
+        loadedScripts.clear();
+        loadingScripts.clear();
+        globals.set("avatar", LuaValue.NIL);
+        globals.set("models", LuaValue.NIL);
+        globals.set("events", LuaValue.NIL);
+        globals.set("animations", LuaValue.NIL);
+    }
+
+    private final class LegacyEvent {
+        private final String name;
+        private final List<LuaFunction> callbacks = new ArrayList<LuaFunction>();
+
+        private LegacyEvent(String name) {
+            this.name = name;
+        }
+
+        private synchronized void register(LuaFunction callback) {
+            if (!callbacks.contains(callback))
+                callbacks.add(callback);
+        }
+
+        private synchronized void remove(LuaFunction callback) {
+            callbacks.remove(callback);
+        }
+
+        private synchronized void clear() {
+            callbacks.clear();
+        }
+
+        private void fire(Varargs arguments) {
+            List<LuaFunction> snapshot;
+            synchronized (this) {
+                snapshot = new ArrayList<LuaFunction>(callbacks);
+            }
+            for (LuaFunction callback : snapshot) {
+                try {
+                    invoke(callback, arguments);
+                } catch (Throwable error) {
+                    reportError("events." + name + " callback failed", error);
+                    remove(callback);
+                }
+            }
+        }
+    }
+
+    private static final class AnimationState {
+        private final String name;
+        private final String loop;
+        private final float length;
+        private boolean playing;
+        private float time;
+        private float speed = 1f;
+
+        private AnimationState(String name, String loop, float length) {
+            this.name = name;
+            this.loop = loop;
+            this.length = length;
+        }
+    }
+}
