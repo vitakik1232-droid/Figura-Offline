@@ -290,4 +290,35 @@ public class LegacyLuaRuntimeTest {
         }
     }
 
+
+    @Test
+    public void exposesAvatarSoundAssetsToLua() throws Exception {
+        File root = folder.newFolder("sound-api-avatar");
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{}".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "ui", "click.ogg").toPath(),
+                new byte[]{'O', 'g', 'g', 'S', 0, 1, 2, 3});
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            LuaValue sounds = runtime.getGlobal("sounds");
+            assertTrue(sounds.istable());
+            assertTrue(sounds.get("playSound").isfunction());
+            assertTrue(sounds.get("newSound").isfunction());
+            assertTrue(sounds.get("stopSound").isfunction());
+            assertTrue(sounds.get("stopAll").isfunction());
+            assertEquals("ui.click", sounds.get("getSounds").call().get(1).checkjstring());
+
+            LuaValue sound = sounds.get("newSound").call(LuaValue.valueOf("ui.click"));
+            assertEquals("ui.click", sound.get("id").checkjstring());
+            assertTrue(sound.get("play").isfunction());
+            assertTrue(sound.get("stop").isfunction());
+            assertTrue(sound.get("isPlaying").isfunction());
+        } finally {
+            runtime.close();
+        }
+    }
+
 }

@@ -57,6 +57,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
     private final List<KeybindState> keybindStates = new ArrayList<KeybindState>();
     private long tickCount;
     private final LegacyActionWheel actionWheel;
+    private final LegacyAvatarSoundManager soundManager;
     private static final String[] VANILLA_MODEL_PARTS = new String[]{
             "HEAD", "HAT", "BODY", "LEFT_ARM", "RIGHT_ARM", "LEFT_LEG", "RIGHT_LEG"
     };
@@ -71,6 +72,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         this.avatar = avatar;
         this.scripts = avatar.getScripts();
         this.actionWheel = new LegacyActionWheel(this, globals);
+        this.soundManager = new LegacyAvatarSoundManager(avatar.getSounds());
 
         // Base Lua language plus deterministic libraries; no JSE IO, OS, or Java bridge.
         globals.load(new BaseLib());
@@ -97,6 +99,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         globals.set("package", LuaValue.NIL);
 
         installCoreGlobals();
+        installSoundGlobals();
         installPlayerGlobals();
         installWorldGlobals();
         installKeybindGlobals();
@@ -105,6 +108,11 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         installAnimationGlobals();
         installEvents();
         installScriptFunctions();
+    }
+
+
+    private void installSoundGlobals() {
+        globals.set("sounds", soundManager.createLuaApi());
     }
 
     private void installCoreGlobals() {
@@ -2046,6 +2054,8 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         globals.set("keybinds", LuaValue.NIL);
         globals.set("world", LuaValue.NIL);
         globals.set("action_wheel", LuaValue.NIL);
+        globals.set("sounds", LuaValue.NIL);
+        soundManager.close();
         actionWheel.close();
     }
 
