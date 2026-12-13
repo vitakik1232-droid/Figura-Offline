@@ -74,6 +74,13 @@ jar {
     }
 }
 
+// Convert the shared Access Widener into the Access Transformer NeoForge
+// applies to production mod jars. This is required for classes such as
+// GuiGraphicsExtractor$ScissorStack accessed by the shared GUI renderer.
+loom.neoForge {
+    convertAccessWideners(tasks.named("jar"), "figura.accesswidener")
+}
+
 tasks.build {
     dependsOn shadowJar
 }

@@ -116,12 +116,24 @@ jobs:
               "org/luaj/vm2/Globals.class",
               "com/neovisionaries/ws/client/SNIHelper.class",
           )
+          required_access_target = "public net.minecraft.client.gui.GuiGraphicsExtractor$ScissorStack"
           found = set()
           embedded_jars = []
 
           try:
               with zipfile.ZipFile(artifact) as outer:
                   names = set(outer.namelist())
+                  access_transformer_path = "META-INF/accesstransformer.cfg"
+                  if access_transformer_path not in names:
+                      raise RuntimeError(f"Missing {access_transformer_path}; NeoForge runtime access rules were not packaged")
+
+                  access_transformer = outer.read(access_transformer_path).decode("utf-8")
+                  if required_access_target not in access_transformer:
+                      raise RuntimeError(
+                          "Access Transformer does not make GuiGraphicsExtractor$ScissorStack public: "
+                          + access_transformer
+                      )
+
                   metadata_path = "META-INF/jarjar/metadata.json"
                   if metadata_path not in names:
                       raise RuntimeError(f"Missing {metadata_path} in {artifact}")
@@ -156,6 +168,7 @@ jobs:
           print(f"  Jar-in-Jar metadata: valid ({len(jar_metadata)} entries)")
           print(f"  Embedded libraries: {', '.join(embedded_jars)}")
           print("  LuaJ and NV WebSocket classes: present")
+          print(f"  Access Transformer: {access_transformer_path} contains the ScissorStack visibility rule")
           PY
 
       - name: Smoke-test NeoForge client
