@@ -225,6 +225,8 @@ public class LegacyLuaRuntimeTest {
             assertTrue(world.get("getSeed").isfunction());
             assertTrue(world.get("getSpawnPoint").isfunction());
             assertTrue(world.get("getBiome").isfunction());
+            assertTrue(world.get("getEntities").isfunction());
+            assertTrue(world.get("getPlayers").isfunction());
             assertTrue(world.get("getBlockState").isfunction());
             assertTrue(world.get("getBlock").isfunction());
             assertTrue(world.get("getBlocks").isfunction());

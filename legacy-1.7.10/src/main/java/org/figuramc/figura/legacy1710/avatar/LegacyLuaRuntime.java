@@ -7,6 +7,9 @@ import com.google.gson.JsonPrimitive;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Vec3;
 import net.minecraft.util.ChunkCoordinates;
@@ -417,6 +420,24 @@ public final class LegacyLuaRuntime implements AutoCloseable {
     private void installWorldGlobals() {
         final LuaTable worldTable = new LuaTable();
 
+        worldTable.set("getEntities", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+                return collectWorldEntities(world, false);
+            }
+        });
+        worldTable.set("getPlayers", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+                return collectWorldEntities(world, true);
+            }
+        });
         worldTable.set("getTime", worldFunction(new WorldLuaMethod() {
             @Override
             public LuaValue invoke(World world, Varargs args) {
@@ -874,6 +895,205 @@ public final class LegacyLuaRuntime implements AutoCloseable {
 
     private interface WorldLuaMethod {
         LuaValue invoke(World world, Varargs args);
+    }
+
+
+    private static LuaTable collectWorldEntities(World world, boolean playersOnly) {
+        LuaTable result = new LuaTable();
+        List<?> loaded = world.getLoadedEntityList();
+        if (loaded == null)
+            return result;
+
+        int index = 1;
+        for (Object value : loaded) {
+            if (!(value instanceof Entity))
+                continue;
+            Entity entity = (Entity) value;
+            if (entity.isDead || (playersOnly && !(entity instanceof EntityPlayer)))
+                continue;
+            result.set(index++, createEntityLuaTable(entity));
+            if (index > 513)
+                break;
+        }
+        return result;
+    }
+
+    private static LuaTable createEntityLuaTable(final Entity entity) {
+        final LuaTable result = new LuaTable();
+        result.set("id", LuaValue.valueOf(entity.getEntityId()));
+        result.set("uuid", LuaValue.valueOf(entity.getUniqueID().toString()));
+        result.set("name", LuaValue.valueOf(entity.getCommandSenderName()));
+        result.set("type", LuaValue.valueOf(entity.getClass().getSimpleName()));
+
+        result.set("getID", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(entity.getEntityId());
+            }
+        });
+        result.set("getUUID", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(entity.getUniqueID().toString());
+            }
+        });
+        result.set("getName", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(entity.getCommandSenderName());
+            }
+        });
+        result.set("getType", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(entity.getClass().getSimpleName());
+            }
+        });
+        result.set("getPos", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                float delta = partialTickArgument(args);
+                return vectorTable(new float[]{
+                        (float) (entity.prevPosX + (entity.posX - entity.prevPosX) * delta),
+                        (float) (entity.prevPosY + (entity.posY - entity.prevPosY) * delta),
+                        (float) (entity.prevPosZ + (entity.posZ - entity.prevPosZ) * delta)
+                });
+            }
+        });
+        result.set("getRot", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                float delta = partialTickArgument(args);
+                return vectorTable(new float[]{
+                        entity.prevRotationPitch + (entity.rotationPitch - entity.prevRotationPitch) * delta,
+                        entity.prevRotationYaw + (entity.rotationYaw - entity.prevRotationYaw) * delta
+                });
+            }
+        });
+        result.set("getVelocity", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return vectorTable(new float[]{
+                        (float) (entity.posX - entity.prevPosX),
+                        (float) (entity.posY - entity.prevPosY),
+                        (float) (entity.posZ - entity.prevPosZ)
+                });
+            }
+        });
+        result.set("getLookDir", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                Vec3 look = entity.getLookVec();
+                return vectorTable(new float[]{
+                        (float) look.xCoord, (float) look.yCoord, (float) look.zCoord
+                });
+            }
+        });
+        result.set("getEyeHeight", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(entity.getEyeHeight());
+            }
+        });
+        result.set("getHealth", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return entity instanceof EntityLivingBase
+                        ? LuaValue.valueOf(((EntityLivingBase) entity).getHealth()) : LuaValue.NIL;
+            }
+        });
+        result.set("getMaxHealth", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return entity instanceof EntityLivingBase
+                        ? LuaValue.valueOf(((EntityLivingBase) entity).getMaxHealth()) : LuaValue.NIL;
+            }
+        });
+        result.set("getArmor", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return entity instanceof EntityLivingBase
+                        ? LuaValue.valueOf(((EntityLivingBase) entity).getTotalArmorValue()) : LuaValue.ZERO;
+            }
+        });
+        result.set("getHeldItem", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return entity instanceof EntityLivingBase
+                        ? itemStackToLua(((EntityLivingBase) entity).getHeldItem()) : LuaValue.NIL;
+            }
+        });
+        result.set("getSwingProgress", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                return entity instanceof EntityLivingBase
+                        ? LuaValue.valueOf(((EntityLivingBase) entity).getSwingProgress(partialTickArgument(args)))
+                        : LuaValue.ZERO;
+            }
+        });
+
+        addEntityBoolean(result, "isLoaded", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return !e.isDead && e.worldObj != null; }
+        });
+        addEntityBoolean(result, "isOnGround", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.onGround; }
+        });
+        addEntityBoolean(result, "isWet", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.isWet(); }
+        });
+        addEntityBoolean(result, "isInWater", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.isInWater(); }
+        });
+        addEntityBoolean(result, "isInLava", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.handleLavaMovement(); }
+        });
+        addEntityBoolean(result, "isSprinting", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.isSprinting(); }
+        });
+        addEntityBoolean(result, "isSneaking", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.isSneaking(); }
+        });
+        addEntityBoolean(result, "isInvisible", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.isInvisible(); }
+        });
+        addEntityBoolean(result, "isOnFire", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.isBurning(); }
+        });
+        addEntityBoolean(result, "isAlive", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.isEntityAlive(); }
+        });
+        addEntityBoolean(result, "isMoving", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) {
+                return e.posX != e.prevPosX || e.posY != e.prevPosY || e.posZ != e.prevPosZ;
+            }
+        });
+        addEntityBoolean(result, "isFalling", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return !e.onGround && e.posY < e.prevPosY; }
+        });
+        addEntityBoolean(result, "isLiving", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e instanceof EntityLivingBase; }
+        });
+        addEntityBoolean(result, "isPlayer", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e instanceof EntityPlayer; }
+        });
+        addEntityBoolean(result, "isRiding", entity, new EntityBooleanGetter() {
+            @Override public boolean get(Entity e) { return e.ridingEntity != null; }
+        });
+        return result;
+    }
+
+    private static void addEntityBoolean(LuaTable table, String name, final Entity entity,
+                                         final EntityBooleanGetter getter) {
+        table.set(name, new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(getter.get(entity));
+            }
+        });
+    }
+
+    private interface EntityBooleanGetter {
+        boolean get(Entity entity);
     }
 
     private void installKeybindGlobals() {
