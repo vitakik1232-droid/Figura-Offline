@@ -1,6 +1,5 @@
 package org.figuramc.figura.utils;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
 
 public abstract class FiguraModMetadata {
     private final String modId;
@@ -18,7 +17,6 @@ public abstract class FiguraModMetadata {
     public String getModId() {
         return this.modId;
     }
-    @ExpectPlatform
     public static FiguraModMetadata getMetadataForMod(String modID) {
         return (FiguraModMetadata) PlatformUtils.invokePlatform(
                 "org.figuramc.figura.utils.FiguraModMetadataImpl",

@@ -1,6 +1,5 @@
 package org.figuramc.figura.utils;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
@@ -47,28 +46,18 @@ public class PlatformUtils {
 
         throw new IllegalStateException("No loader implementation found for " + implementationClass + "#" + methodName, lastFailure);
     }
-
-    @ExpectPlatform
     public static Path getGameDir() {
         return (Path) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getGameDir", new Class<?>[0]);
     }
-
-    @ExpectPlatform
     public static String getFiguraModVersionString(){
         return (String) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getFiguraModVersionString", new Class<?>[0]);
     }
-
-    @ExpectPlatform
     public static Path getConfigDir() {
         return (Path) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getConfigDir", new Class<?>[0]);
     }
-
-    @ExpectPlatform
     public static boolean isModLoaded(String modId) {
         return (boolean) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "isModLoaded", new Class<?>[]{String.class}, modId);
     }
-
-    @ExpectPlatform
     public static String getModVersion(String modId) {
         return (String) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getModVersion", new Class<?>[]{String.class}, modId);
     }
@@ -96,13 +85,9 @@ public class PlatformUtils {
         FORGE,
         FABRIC
     }
-
-    @ExpectPlatform
     public static ModLoader getModLoader(){
         return (ModLoader) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getModLoader", new Class<?>[0]);
     }
-
-    @ExpectPlatform
     public static InputStream loadFileFromRoot(String file) throws FileNotFoundException {
         try {
             return (InputStream) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "loadFileFromRoot",

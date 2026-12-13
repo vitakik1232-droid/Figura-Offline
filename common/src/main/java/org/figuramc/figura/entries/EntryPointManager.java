@@ -1,6 +1,5 @@
 package org.figuramc.figura.entries;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
 import org.figuramc.figura.gui.widgets.PanelSelectorWidget;
 import org.figuramc.figura.lua.FiguraAPIManager;
 import org.figuramc.figura.lua.api.event.EventsAPI;
@@ -28,8 +27,6 @@ public class EntryPointManager {
     public static void reinit() {
         PermissionManager.initEntryPoints(load("figura_permissions", FiguraPermissions.class));
     }
-
-    @ExpectPlatform
     @SuppressWarnings("unchecked")
     private static <T> Set<T> load(String name, Class<T> clazz) {
         return (Set<T>) org.figuramc.figura.utils.PlatformUtils.invokePlatform(

@@ -2,7 +2,6 @@ package org.figuramc.figura.utils;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
@@ -148,8 +147,6 @@ public class RenderUtils {
 
         return true;
     }
-
-    @ExpectPlatform
     public static Identifier getPlayerSkinTexture(WingsLayer<?, ?> wingsLayer, HumanoidRenderState renderState) {
         return (Identifier) PlatformUtils.invokePlatform(
                 "org.figuramc.figura.utils.RenderUtilsImpl",

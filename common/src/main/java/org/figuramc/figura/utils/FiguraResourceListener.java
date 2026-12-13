@@ -1,6 +1,5 @@
 package org.figuramc.figura.utils;
 
-import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.util.Objects;
@@ -13,8 +12,6 @@ public class FiguraResourceListener {
         this.id = id;
         this.reloadConsumer = reloadConsumer;
     }
-
-    @ExpectPlatform
     public static FiguraResourceListener createResourceListener(String id, Consumer<ResourceManager> reloadConsumer) {
         return (FiguraResourceListener) PlatformUtils.invokePlatform(
                 "org.figuramc.figura.utils.FiguraResourceListenerImpl",
