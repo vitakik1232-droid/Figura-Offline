@@ -121,12 +121,13 @@ public abstract class MinecraftMixin {
 
     @Inject(at = @At("RETURN"), method = "clearClientLevel")
     private void clearLevel(Screen screen, CallbackInfo ci) {
+        // Capture the selected local avatar path before clearAllAvatars resets it.
+        FSB fsb = FSB.instance();
+        if (fsb != null) fsb.onDisconnect();
+
         AvatarManager.clearAllAvatars();
         FiguraLuaPrinter.clearPrintQueue();
         NetworkStuff.unsubscribeAll();
-
-        FSB fsb = FSB.instance();
-        if (fsb != null) fsb.onDisconnect();
     }
 
     @Inject(at = @At("RETURN"), method = "setLevel")
