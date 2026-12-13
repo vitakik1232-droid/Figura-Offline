@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.item.ItemStack;
@@ -514,6 +515,65 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                 return vectorTable(new float[]{spawn.posX, spawn.posY, spawn.posZ});
             }
         }));
+        worldTable.set("getBlockState", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+                int[] pos = parseWorldBlockCoordinates(args, worldTable);
+                if (pos == null || !isBlockPositionLoaded(world, pos[0], pos[1], pos[2]))
+                    return LuaValue.NIL;
+                return createBlockStateTable(world, pos[0], pos[1], pos[2]);
+            }
+        });
+        worldTable.set("isChunkLoaded", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+                int[] pos = parseWorldBlockCoordinates(args, worldTable);
+                return pos == null ? LuaValue.FALSE
+                        : LuaValue.valueOf(isChunkLoaded(world, pos[0], pos[2]));
+            }
+        });
+        worldTable.set("getLightLevel", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+                int[] pos = parseWorldBlockCoordinates(args, worldTable);
+                if (pos == null || !isBlockPositionLoaded(world, pos[0], pos[1], pos[2]))
+                    return LuaValue.NIL;
+                return LuaValue.valueOf(world.getBlockLightValue(pos[0], pos[1], pos[2]));
+            }
+        });
+        worldTable.set("getRedstonePower", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+                int[] pos = parseWorldBlockCoordinates(args, worldTable);
+                if (pos == null || !isBlockPositionLoaded(world, pos[0], pos[1], pos[2]))
+                    return LuaValue.NIL;
+                return LuaValue.valueOf(world.getBlockPowerInput(pos[0], pos[1], pos[2]));
+            }
+        });
+        worldTable.set("isOpenSky", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+                int[] pos = parseWorldBlockCoordinates(args, worldTable);
+                if (pos == null || !isBlockPositionLoaded(world, pos[0], pos[1], pos[2]))
+                    return LuaValue.NIL;
+                return LuaValue.valueOf(world.canBlockSeeTheSky(pos[0], pos[1], pos[2]));
+            }
+        });
         worldTable.set("getBiome", new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs args) {
@@ -568,6 +628,157 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         });
 
         globals.set("world", worldTable);
+    }
+
+
+    private static int[] parseWorldBlockCoordinates(Varargs args, LuaTable receiver) {
+        int start = args.arg1() == receiver ? 2 : 1;
+        double x;
+        double y;
+        double z;
+        if (args.narg() < start || args.arg(start).isnil()) {
+            Minecraft minecraft = Minecraft.getMinecraft();
+            EntityPlayerSP player = minecraft == null ? null : minecraft.thePlayer;
+            if (player == null)
+                return null;
+            x = player.posX;
+            y = player.posY;
+            z = player.posZ;
+        } else if (args.arg(start).istable()) {
+            LuaValue vector = args.arg(start);
+            x = vectorComponent(vector, "x", 1);
+            y = vectorComponent(vector, "y", 2);
+            z = vectorComponent(vector, "z", 3);
+        } else {
+            x = args.arg(start).checkdouble();
+            if (args.arg(start + 2).isnumber()) {
+                y = args.arg(start + 1).checkdouble();
+                z = args.arg(start + 2).checkdouble();
+            } else {
+                y = 0d;
+                z = args.arg(start + 1).checkdouble();
+            }
+        }
+        if (Double.isNaN(x) || Double.isInfinite(x)
+                || Double.isNaN(y) || Double.isInfinite(y)
+                || Double.isNaN(z) || Double.isInfinite(z)
+                || x < Integer.MIN_VALUE || x > Integer.MAX_VALUE
+                || y < Integer.MIN_VALUE || y > Integer.MAX_VALUE
+                || z < Integer.MIN_VALUE || z > Integer.MAX_VALUE)
+            throw new LuaError("world block position must contain finite integer-range coordinates");
+        return new int[]{(int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)};
+    }
+
+    private static boolean isChunkLoaded(World world, int x, int z) {
+        return world.getChunkProvider() != null
+                && world.getChunkProvider().chunkExists(x >> 4, z >> 4);
+    }
+
+    private static boolean isBlockPositionLoaded(World world, int x, int y, int z) {
+        return y >= 0 && y < world.getHeight() && isChunkLoaded(world, x, z);
+    }
+
+    private static LuaTable createBlockStateTable(final World world, final int x,
+                                                   final int y, final int z) {
+        final Block block = world.getBlock(x, y, z);
+        final int metadata = world.getBlockMetadata(x, y, z);
+        final String id = String.valueOf(Block.blockRegistry.getNameForObject(block));
+        final LuaTable state = new LuaTable();
+        state.set("id", LuaValue.valueOf(id));
+        state.set("numericID", LuaValue.valueOf(Block.getIdFromBlock(block)));
+        state.set("name", LuaValue.valueOf(block.getLocalizedName()));
+        state.set("metadata", LuaValue.valueOf(metadata));
+        state.set("pos", vectorTable(new float[]{x, y, z}));
+        state.set("material", LuaValue.valueOf(String.valueOf(block.getMaterial())));
+        state.set("hardness", LuaValue.valueOf(block.getBlockHardness(world, x, y, z)));
+        state.set("light", LuaValue.valueOf(world.getBlockLightValue(x, y, z)));
+        state.set("lightValue", LuaValue.valueOf(block.getLightValue(world, x, y, z)));
+        state.set("lightOpacity", LuaValue.valueOf(block.getLightOpacity(world, x, y, z)));
+        state.set("air", LuaValue.valueOf(block.isAir(world, x, y, z)));
+        state.set("solid", LuaValue.valueOf(block.isNormalCube(world, x, y, z)));
+        state.set("opaque", LuaValue.valueOf(block.isOpaqueCube()));
+        state.set("canProvidePower", LuaValue.valueOf(block.canProvidePower()));
+        state.set("blocksMovement", LuaValue.valueOf(block.getBlocksMovement(world, x, y, z)));
+
+        state.set("getID", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(id);
+            }
+        });
+        state.set("getNumericID", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(Block.getIdFromBlock(block));
+            }
+        });
+        state.set("getName", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(block.getLocalizedName());
+            }
+        });
+        state.set("getPos", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return vectorTable(new float[]{x, y, z});
+            }
+        });
+        state.set("getMetadata", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(metadata);
+            }
+        });
+        state.set("getHardness", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(block.getBlockHardness(world, x, y, z));
+            }
+        });
+        state.set("getLightLevel", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(world.getBlockLightValue(x, y, z));
+            }
+        });
+        state.set("getLightValue", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(block.getLightValue(world, x, y, z));
+            }
+        });
+        state.set("getLightOpacity", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(block.getLightOpacity(world, x, y, z));
+            }
+        });
+        state.set("isAir", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(block.isAir(world, x, y, z));
+            }
+        });
+        state.set("isSolidBlock", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(block.isNormalCube(world, x, y, z));
+            }
+        });
+        state.set("canProvidePower", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(block.canProvidePower());
+            }
+        });
+        state.set("getRedstonePower", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                return LuaValue.valueOf(world.getBlockPowerInput(x, y, z));
+            }
+        });
+        return state;
     }
 
     private LuaFunction worldFunction(final WorldLuaMethod method) {
