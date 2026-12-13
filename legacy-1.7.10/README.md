@@ -31,4 +31,6 @@ The first target is Figura's client-side functionality, not backend transport:
 - A per-avatar LuaJ runtime with script modules, Figura-style event registration, model/metadata globals and per-callback instruction limits.
 - Tests for model parsing, folder loading, Lua modules and lifecycle events.
 
-The parser and local Lua runtime are implemented, but model rendering, the full Figura API surface and animation playback are still being ported.
+The parser and local Lua runtime are implemented. The first local-player rendering pass now draws Blockbench cube and mesh geometry with dynamic diffuse textures; advanced texture channels, full model-space alignment, complete Figura part APIs, transform-driven animation playback and the full UI remain in progress.
+
+Use `/figura load <folder>` to load a local avatar directory, `/figura reload` to reload it, `/figura status` to inspect the active path and `/figura unload` to remove it. Relative paths are resolved from the Minecraft game directory.

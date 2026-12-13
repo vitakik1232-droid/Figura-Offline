@@ -3,11 +3,17 @@ package org.figuramc.figura.legacy1710;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
+import net.minecraftforge.client.ClientCommandHandler;
+import net.minecraftforge.common.MinecraftForge;
+import org.figuramc.figura.legacy1710.avatar.LegacyAvatarManager;
 
 public final class ClientProxy extends CommonProxy {
     @Override
     public void preInit() {
         FMLCommonHandler.instance().bus().register(new ClientConnectionEvents());
+        FMLCommonHandler.instance().bus().register(new ClientAvatarTickHandler());
+        MinecraftForge.EVENT_BUS.register(new LegacyAvatarRenderHandler());
+        LegacyFiguraCommand.register();
     }
 
     @Override
@@ -26,6 +32,7 @@ public final class ClientProxy extends CommonProxy {
         @SubscribeEvent
         public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
             LegacySession.reset();
+            LegacyAvatarManager.unload();
         }
     }
 }
