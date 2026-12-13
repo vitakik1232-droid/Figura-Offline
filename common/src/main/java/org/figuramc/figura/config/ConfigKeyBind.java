@@ -36,5 +36,9 @@ public class ConfigKeyBind extends KeyMapping {
     }
 
     @ExpectPlatform
-    public static void addKeyBind(ConfigKeyBind keyBind) {}
+    public static void addKeyBind(ConfigKeyBind keyBind) {
+        org.figuramc.figura.utils.PlatformUtils.invokePlatform(
+                "org.figuramc.figura.config.ConfigKeyBindImpl",
+                "addKeyBind", new Class<?>[]{ConfigKeyBind.class}, keyBind);
+    }
 }

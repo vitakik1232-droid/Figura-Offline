@@ -16,11 +16,9 @@ public class FiguraResourceListener {
 
     @ExpectPlatform
     public static FiguraResourceListener createResourceListener(String id, Consumer<ResourceManager> reloadConsumer) {
-        // Architectury's ExpectPlatform rewrite is not applied to the merged
-        // common source set in NeoForge's development client.
-        if (Boolean.getBoolean("figura.standalone_testing"))
-            return new FiguraResourceListener(id, reloadConsumer);
-        throw new AssertionError();
+        return (FiguraResourceListener) PlatformUtils.invokePlatform(
+                "org.figuramc.figura.utils.FiguraResourceListenerImpl",
+                "createResourceListener", new Class<?>[]{String.class, Consumer.class}, id, reloadConsumer);
     }
 
     public String id() {

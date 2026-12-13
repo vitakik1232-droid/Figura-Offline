@@ -151,7 +151,9 @@ public class RenderUtils {
 
     @ExpectPlatform
     public static Identifier getPlayerSkinTexture(WingsLayer<?, ?> wingsLayer, HumanoidRenderState renderState) {
-        throw new AssertionError();
+        return (Identifier) PlatformUtils.invokePlatform(
+                "org.figuramc.figura.utils.RenderUtilsImpl",
+                "getPlayerSkinTexture", new Class<?>[]{WingsLayer.class, HumanoidRenderState.class}, wingsLayer, renderState);
     }
 
     static final ItemStackRenderState itemStackRenderState = new ItemStackRenderState();

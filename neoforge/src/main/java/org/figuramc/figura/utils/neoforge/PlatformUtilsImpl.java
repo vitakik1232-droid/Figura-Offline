@@ -3,6 +3,11 @@ package org.figuramc.figura.utils.neoforge;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import org.figuramc.figura.FiguraMod;
+import org.figuramc.figura.utils.PlatformUtils;
+
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
 
 import java.nio.file.Path;
 
@@ -25,5 +30,21 @@ public class PlatformUtilsImpl {
 
     public static String getModVersion(String modId) {
         return ModList.get().getModContainerById(modId).get().getModInfo().getVersion().getQualifier();
+    }
+
+    public static PlatformUtils.ModLoader getModLoader() {
+        return PlatformUtils.ModLoader.FORGE;
+    }
+
+    public static InputStream loadFileFromRoot(String path) throws FileNotFoundException {
+        try {
+            InputStream stream = ModList.get().getModFileById(FiguraMod.MOD_ID).getFile().getContents().openFile(path);
+            if (stream == null) throw new FileNotFoundException(path);
+            return stream;
+        } catch (IOException exception) {
+            FileNotFoundException fileNotFound = new FileNotFoundException(path);
+            fileNotFound.initCause(exception);
+            throw fileNotFound;
+        }
     }
 }

@@ -4,38 +4,73 @@ import dev.architectury.injectables.annotations.ExpectPlatform;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.nio.file.Path;
 
 public class PlatformUtils {
 
+    /**
+     * Resolves the loader implementation when Architectury's ExpectPlatform
+     * transformer is not applied to the merged common source set in a dev run.
+     * Production builds still use Architectury's normal transformed call sites.
+     */
+    public static Object invokePlatform(String implementationClass, String methodName,
+                                        Class<?>[] parameterTypes, Object... arguments) {
+        int packageEnd = implementationClass.lastIndexOf('.');
+        if (packageEnd < 0) {
+            throw new IllegalArgumentException("Platform implementation must be fully qualified: " + implementationClass);
+        }
+
+        String packageName = implementationClass.substring(0, packageEnd);
+        String simpleName = implementationClass.substring(packageEnd + 1);
+        ReflectiveOperationException lastFailure = null;
+
+        for (String loader : new String[]{"neoforge", "forge", "fabric"}) {
+            String className = packageName + "." + loader + "." + simpleName;
+            try {
+                Class<?> implementation = Class.forName(className, true, PlatformUtils.class.getClassLoader());
+                Method method = implementation.getDeclaredMethod(methodName, parameterTypes);
+                method.setAccessible(true);
+                return method.invoke(null, arguments);
+            } catch (ClassNotFoundException | NoSuchMethodException exception) {
+                lastFailure = exception;
+            } catch (InvocationTargetException exception) {
+                Throwable cause = exception.getCause();
+                if (cause instanceof RuntimeException runtimeException) throw runtimeException;
+                if (cause instanceof Error error) throw error;
+                throw new IllegalStateException("Platform call failed: " + className + "#" + methodName, cause);
+            } catch (ReflectiveOperationException exception) {
+                throw new IllegalStateException("Could not invoke platform call: " + className + "#" + methodName, exception);
+            }
+        }
+
+        throw new IllegalStateException("No loader implementation found for " + implementationClass + "#" + methodName, lastFailure);
+    }
+
     @ExpectPlatform
     public static Path getGameDir() {
-        if ("true".equals(System.getProperty("figura.standalone_testing"))) return Path.of("./run");
-        throw new AssertionError();
+        return (Path) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getGameDir", new Class<?>[0]);
     }
 
     @ExpectPlatform
     public static String getFiguraModVersionString(){
-        if ("true".equals(System.getProperty("figura.standalone_testing"))) return "(testbench)";
-        throw new AssertionError();
+        return (String) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getFiguraModVersionString", new Class<?>[0]);
     }
 
     @ExpectPlatform
     public static Path getConfigDir() {
-        if ("true".equals(System.getProperty("figura.standalone_testing"))) return Path.of("./run/config");
-        throw new AssertionError();
+        return (Path) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getConfigDir", new Class<?>[0]);
     }
 
     @ExpectPlatform
     public static boolean isModLoaded(String modId) {
-        if (Boolean.getBoolean("figura.standalone_testing")) return false;
-        throw new AssertionError();
+        return (boolean) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "isModLoaded", new Class<?>[]{String.class}, modId);
     }
 
     @ExpectPlatform
     public static String getModVersion(String modId) {
-        if (Boolean.getBoolean("figura.standalone_testing")) return "(testbench)";
-        throw new AssertionError();
+        return (String) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getModVersion", new Class<?>[]{String.class}, modId);
     }
 
     public static int compareVersionTo(String v1, String v2) {
@@ -64,17 +99,19 @@ public class PlatformUtils {
 
     @ExpectPlatform
     public static ModLoader getModLoader(){
-        if (Boolean.getBoolean("figura.standalone_testing")) return ModLoader.FORGE;
-        throw new AssertionError();
+        return (ModLoader) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "getModLoader", new Class<?>[0]);
     }
 
     @ExpectPlatform
     public static InputStream loadFileFromRoot(String file) throws FileNotFoundException {
-        if (Boolean.getBoolean("figura.standalone_testing")) {
-            InputStream stream = PlatformUtils.class.getResourceAsStream(file.startsWith("/") ? file : "/" + file);
-            if (stream != null) return stream;
-            throw new FileNotFoundException(file);
+        try {
+            return (InputStream) invokePlatform("org.figuramc.figura.utils.PlatformUtilsImpl", "loadFileFromRoot",
+                    new Class<?>[]{String.class}, file);
+        } catch (IllegalStateException exception) {
+            if (exception.getCause() instanceof FileNotFoundException fileNotFoundException) {
+                throw fileNotFoundException;
+            }
+            throw exception;
         }
-        throw new AssertionError();
     }
 }
