@@ -22,11 +22,13 @@ public final class LegacyAvatarRenderer {
     private static final Map<LegacyAvatarModel.TextureSource, ResourceLocation> TEXTURES =
             new IdentityHashMap<LegacyAvatarModel.TextureSource, ResourceLocation>();
     private static int textureSequence;
+    private static final Map<LegacyAvatarModel, LegacyAnimationController> ANIMATIONS =
+            new IdentityHashMap<LegacyAvatarModel, LegacyAnimationController>();
 
     private LegacyAvatarRenderer() {
     }
 
-    public static void render(LegacyAvatarPackage avatar) {
+    public static void render(LegacyAvatarPackage avatar, LegacyLuaRuntime runtime) {
         if (avatar == null)
             return;
 
@@ -43,8 +45,9 @@ public final class LegacyAvatarRenderer {
             GL11.glScalef(1f / 16f, 1f / 16f, 1f / 16f);
 
             for (LegacyAvatarModel model : avatar.getModels()) {
+                LegacyAnimationController controller = getAnimationController(model);
                 for (LegacyAvatarModel.Node node : model.getOutliner())
-                    renderNode(model, node);
+                    renderNode(model, node, controller, runtime);
             }
         } finally {
             GL11.glPopMatrix();
@@ -61,9 +64,20 @@ public final class LegacyAvatarRenderer {
             }
         }
         TEXTURES.clear();
+        ANIMATIONS.clear();
     }
 
-    private static void renderNode(LegacyAvatarModel model, LegacyAvatarModel.Node node) {
+    private static synchronized LegacyAnimationController getAnimationController(LegacyAvatarModel model) {
+        LegacyAnimationController controller = ANIMATIONS.get(model);
+        if (controller == null) {
+            controller = new LegacyAnimationController(model);
+            ANIMATIONS.put(model, controller);
+        }
+        return controller;
+    }
+
+    private static void renderNode(LegacyAvatarModel model, LegacyAvatarModel.Node node,
+                                   LegacyAnimationController controller, LegacyLuaRuntime runtime) {
         if (node == null)
             return;
 
@@ -73,14 +87,18 @@ public final class LegacyAvatarRenderer {
                 LegacyAvatarModel.Group group = node.getGroup();
                 if (group == null || !group.isVisible())
                     return;
-                applyTransform(group.getOrigin(), group.getRotation());
+                LegacyAnimationController.Transform transform =
+                        animatedTransform(model, group.getId(), controller, runtime);
+                applyTransform(group.getOrigin(), group.getRotation(), transform);
                 for (LegacyAvatarModel.Node child : node.getChildren())
-                    renderNode(model, child);
+                    renderNode(model, child, controller, runtime);
             } else {
                 LegacyAvatarModel.Element element = node.getElement();
                 if (element == null || !element.isVisible())
                     return;
-                applyTransform(element.getPivot(), element.getRotation());
+                LegacyAnimationController.Transform transform =
+                        animatedTransform(model, element.getId(), controller, runtime);
+                applyTransform(element.getPivot(), element.getRotation(), transform);
                 if (element.getType() == LegacyAvatarModel.ElementType.CUBE)
                     renderCube(model, element);
                 else
@@ -91,12 +109,36 @@ public final class LegacyAvatarRenderer {
         }
     }
 
-    private static void applyTransform(float[] pivot, float[] rotation) {
+    private static void applyTransform(float[] pivot, float[] rotation,
+                                       LegacyAnimationController.Transform transform) {
+        float[] position = transform.getPosition();
+        float[] animatedRotation = transform.getRotation();
+        float[] scale = transform.getScale();
+
         GL11.glTranslatef(pivot[0], pivot[1], pivot[2]);
-        GL11.glRotatef(rotation[2], 0f, 0f, 1f);
-        GL11.glRotatef(rotation[1], 0f, 1f, 0f);
-        GL11.glRotatef(rotation[0], 1f, 0f, 0f);
-        GL11.glTranslatef(-pivot[0], -pivot[1], -pivot[2]);
+        GL11.glRotatef(rotation[2] + animatedRotation[2], 0f, 0f, 1f);
+        GL11.glRotatef(rotation[1] + animatedRotation[1], 0f, 1f, 0f);
+        GL11.glRotatef(rotation[0] + animatedRotation[0], 1f, 0f, 0f);
+        GL11.glScalef(scale[0], scale[1], scale[2]);
+        GL11.glTranslatef(-pivot[0] + position[0], -pivot[1] + position[1], -pivot[2] + position[2]);
+    }
+
+    private static LegacyAnimationController.Transform animatedTransform(
+            LegacyAvatarModel model, String targetId,
+            LegacyAnimationController controller, LegacyLuaRuntime runtime) {
+        LegacyAnimationController.Transform result = LegacyAnimationController.Transform.identity();
+        if (runtime == null)
+            return result;
+
+        for (LegacyAvatarModel.Animation animation : model.getAnimations()) {
+            String key = runtime.resolveAnimationKey(model.getName(), animation.getName());
+            if (!runtime.isAnimationPlaying(key))
+                continue;
+            LegacyAnimationController.Transform sampled =
+                    controller.sample(animation.getName(), targetId, runtime.getAnimationTime(key));
+            result = result.combine(sampled);
+        }
+        return result;
     }
 
     private static void renderCube(LegacyAvatarModel model, LegacyAvatarModel.Element element) {

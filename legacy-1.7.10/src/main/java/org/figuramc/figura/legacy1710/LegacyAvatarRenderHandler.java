@@ -24,7 +24,7 @@ public final class LegacyAvatarRenderHandler {
 
         try {
             LegacyAvatarManager.render(event.partialRenderTick);
-            LegacyAvatarRenderer.render(avatar);
+            LegacyAvatarRenderer.render(avatar, LegacyAvatarManager.getRuntime());
         } catch (Throwable error) {
             FiguraLegacyMod.LOGGER.error("Failed to render local Figura avatar", error);
         }

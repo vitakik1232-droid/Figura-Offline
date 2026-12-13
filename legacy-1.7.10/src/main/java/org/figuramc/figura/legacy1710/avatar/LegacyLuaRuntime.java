@@ -196,6 +196,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
             public Varargs invoke(Varargs args) {
                 state.playing = true;
                 state.time = 0f;
+                state.direction = 1f;
                 table.set("playing", LuaValue.TRUE);
                 return table;
             }
@@ -334,14 +335,30 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         for (AnimationState state : animations.values()) {
             if (!state.playing)
                 continue;
-            state.time += 0.05f * state.speed;
-            if (state.length > 0f && state.time >= state.length) {
-                if ("loop".equalsIgnoreCase(state.loop) || "loopback".equalsIgnoreCase(state.loop))
+
+            state.time += 0.05f * state.speed * state.direction;
+            if (state.length <= 0f)
+                continue;
+
+            if ("loopback".equalsIgnoreCase(state.loop)) {
+                if (state.direction > 0f && state.time >= state.length) {
+                    state.time = state.length;
+                    state.direction = -1f;
+                } else if (state.direction < 0f && state.time <= 0f) {
+                    state.time = 0f;
+                    state.direction = 1f;
+                }
+            } else if ("loop".equalsIgnoreCase(state.loop)) {
+                if (state.time >= state.length)
                     state.time %= state.length;
-                else {
+            } else if ("hold".equalsIgnoreCase(state.loop)) {
+                if (state.time >= state.length) {
                     state.time = state.length;
                     state.playing = false;
                 }
+            } else if (state.time >= state.length) {
+                state.time = state.length;
+                state.playing = false;
             }
         }
 
@@ -369,6 +386,21 @@ public final class LegacyLuaRuntime implements AutoCloseable {
 
     public String getLastError() {
         return lastError;
+    }
+
+    public String resolveAnimationKey(String modelName, String animationName) {
+        String qualified = modelName + "." + animationName;
+        return animations.containsKey(qualified) ? qualified : animationName;
+    }
+
+    public boolean isAnimationPlaying(String key) {
+        AnimationState state = animations.get(key);
+        return state != null && state.playing;
+    }
+
+    public float getAnimationTime(String key) {
+        AnimationState state = animations.get(key);
+        return state == null ? 0f : state.time;
     }
 
     public boolean isInitialized() {
@@ -541,6 +573,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         private boolean playing;
         private float time;
         private float speed = 1f;
+        private float direction = 1f;
 
         private AnimationState(String name, String loop, float length) {
             this.name = name;
