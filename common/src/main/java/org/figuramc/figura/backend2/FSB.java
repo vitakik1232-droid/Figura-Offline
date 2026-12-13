@@ -87,14 +87,15 @@ public abstract class FSB {
     }
 
     private static boolean fsbAllowed() {
-        ServerDataAccessor data = (ServerDataAccessor) Minecraft.getInstance().getCurrentServer();
-        return data != null && data.figura$allowFigura();
+        Object currentServer = Minecraft.getInstance().getCurrentServer();
+        return currentServer instanceof ServerDataAccessor data && data.figura$allowFigura();
     }
 
     public void handleHandshake(S2CBackendHandshakePacket packet) {
         if (fsbAllowed() && state == State.HandshakeSent) {
             s2CHandshake = packet;
             state = State.Connected;
+            FiguraMod.LOGGER.info("FSB handshake accepted; server reports {} connected player(s)", packet.connectedPlayers().size());
             FiguraToast.sendToast(FiguraText.of("backend.fsb_connected"));
             connectedPlayers.addAll(packet.connectedPlayers());
 
@@ -116,6 +117,7 @@ public abstract class FSB {
 
     public void handleConnectionRefusal() {
         state = State.Refused;
+        FiguraMod.LOGGER.warn("FSB handshake was refused by the current server");
     }
 
     public void getUser(UUID user, UserdataHandler handler) {
@@ -363,9 +365,13 @@ public abstract class FSB {
                 Hash resultHash = Utils.getHash(avatarData);
                 if (!resultHash.equals(hash)) {
                     parent.sendPacket(new CloseIncomingStreamPacket(id, StatusCode.INVALID_HASH));
+                    parent.inputStreams.remove(id);
+                    return;
                 }
                 if (FiguraMod.isLocal(target.id) && !parent.getEHash(hash).equals(ehash)) {
                     parent.sendPacket(new CloseIncomingStreamPacket(id, StatusCode.OWNERSHIP_CHECK_ERROR));
+                    parent.inputStreams.remove(id);
+                    return;
                 }
 
                 try {

@@ -26,9 +26,11 @@ public class C2SHandshakeHandler implements C2SPacketHandler<C2SBackendHandshake
     @Override
     public void handle(UUID sender, C2SBackendHandshakePacket packet) {
         if (Events.call(new HandshakeEvent(sender)).isCancelled()) {
+            parent.logInfo("Refused FSB handshake from " + sender);
             parent.sendPacket(sender, new S2CRefusedPacket());
         }
         else {
+            parent.logInfo("Accepted FSB handshake from " + sender);
             FiguraUserManager manager = parent.userManager();
             var user = manager.setupOnlinePlayer(sender);
             user.sendPacket(parent.getHandshake(sender));

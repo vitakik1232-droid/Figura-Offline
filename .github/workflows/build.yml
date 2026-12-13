@@ -54,46 +54,154 @@ jobs:
       - name: Install headless graphics dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri
+          sudo apt-get install -y libegl1 libegl-mesa0 libgl1-mesa-dri curl jq
 
-      - name: Smoke-test Fabric client
+      - name: Start Paper FSB integration server
         run: |
+          set -euo pipefail
+          mkdir -p paper-ci/plugins
+          curl -fsSL \
+            -H 'User-Agent: Figura-Offline-CI/1.0 (https://github.com/vitakik1232-droid/Figura-Offline)' \
+            'https://fill.papermc.io/v3/projects/paper/versions/26.3/builds' \
+            -o paper-ci/builds.json
+          PAPER_URL=$(jq -er 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].url)' paper-ci/builds.json)
+          PAPER_SHA=$(jq -er 'first(.[] | select(.channel == "STABLE") | .downloads["server:default"].checksums.sha256)' paper-ci/builds.json)
+          curl -fsSL "$PAPER_URL" -o paper-ci/paper.jar
+          echo "$PAPER_SHA  paper-ci/paper.jar" | sha256sum -c -
+
+          PLUGIN=$(find spigot/build/libs -maxdepth 1 -type f -name '*-spigot.jar' -print -quit)
+          test -n "$PLUGIN"
+          cp "$PLUGIN" paper-ci/plugins/Figura.jar
+
+          printf 'eula=true\n' > paper-ci/eula.txt
+          cat > paper-ci/server.properties <<'EOF'
+          online-mode=false
+          server-ip=127.0.0.1
+          server-port=25565
+          max-players=4
+          level-name=figura-fsb-ci
+          spawn-protection=0
+          view-distance=8
+          simulation-distance=4
+          enforce-secure-profile=false
+          motd=Figura Offline CI
+          EOF
+
           python3 - <<'PY'
-          import subprocess, time, sys
-          task = ":fabric:runClient"
-          log = open("fabric-runClient.log", "w")
-          process = subprocess.Popen(["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1", "ALSOFT_DRIVERS=null", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
-          deadline = time.time() + 240
-          ready = False
+          import os
+          import signal
+          import subprocess
+          import sys
+          import time
+          from pathlib import Path
+
+          log_path = Path("paper-ci/server.log")
+          log = open(log_path, "w")
+          process = subprocess.Popen(
+              ["java", "-Xms512M", "-Xmx2G", "-DfiguraDebug=true", "-jar", "paper.jar", "--nogui"],
+              cwd="paper-ci",
+              stdout=log,
+              stderr=subprocess.STDOUT,
+              start_new_session=True,
+          )
+          Path("paper-ci/server.pid").write_text(str(process.pid))
+          deadline = time.time() + 360
+
           while time.time() < deadline:
               time.sleep(2)
               log.flush()
-              try:
-                  content = open("fabric-runClient.log", errors="replace").read()
-              except OSError:
-                  content = ""
-              fatal_markers = ("IllegalAccessError", "Caught error loading resourcepacks", "[Render thread/FATAL]", "Preparing crash report", "MixinApplyError", "InjectionError")
+              content = log_path.read_text(errors="replace") if log_path.exists() else ""
+              if "Done (" in content and "Initialization complete." in content:
+                  print("Paper is ready and the Figura plugin initialized.")
+                  print(content[-6000:])
+                  sys.exit(0)
+              if process.poll() is not None:
+                  print(content[-20000:])
+                  sys.exit(process.returncode or 1)
+
+          content = log_path.read_text(errors="replace") if log_path.exists() else ""
+          print("Paper did not become ready within 6 minutes.")
+          print(content[-20000:])
+          try:
+              os.killpg(process.pid, signal.SIGKILL)
+          except ProcessLookupError:
+              pass
+          sys.exit(1)
+          PY
+
+      - name: Smoke-test Fabric client against Paper FSB
+        run: |
+          python3 - <<'PY'
+          import os
+          import signal
+          import subprocess
+          import sys
+          import time
+          from pathlib import Path
+
+          task = ":fabric:runClient"
+          log_path = Path("fabric-runClient.log")
+          log = open(log_path, "w")
+          command = [
+              "xvfb-run", "-a", "env",
+              "SDL_VIDEO_FORCE_EGL=1",
+              "LIBGL_ALWAYS_SOFTWARE=1",
+              "ALSOFT_DRIVERS=null",
+              "./gradlew", "--no-daemon", task,
+              "--args=--quickPlayMultiplayer 127.0.0.1:25565",
+          ]
+          process = subprocess.Popen(
+              command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
+          )
+          deadline = time.time() + 300
+          ready = False
+
+          while time.time() < deadline:
+              time.sleep(2)
+              log.flush()
+              content = log_path.read_text(errors="replace")
+              fatal_markers = (
+                  "IllegalAccessError",
+                  "Caught error loading resourcepacks",
+                  "[Render thread/FATAL]",
+                  "[main/FATAL]",
+                  "Preparing crash report",
+                  "MixinApplyError",
+                  "InjectionError",
+                  "NoClassDefFoundError",
+              )
               failed_marker = next((marker for marker in fatal_markers if marker in content), None)
               if failed_marker:
-                  print(f"Client startup emitted fatal marker: {failed_marker}")
-                  print(content[-16000:])
-                  sys.exit(1)
-              if "Sound engine started" in content:
+                  print(f"Fabric client failed: {failed_marker}")
+                  print(content[-20000:])
+                  break
+              if "FSB handshake accepted" in content:
                   ready = True
                   break
               if process.poll() is not None:
                   break
-          if ready:
-              process.terminate()
-              try: process.wait(timeout=20)
-              except subprocess.TimeoutExpired:
-                  process.kill(); process.wait()
-              print("Fabric runClient reached the in-game sound-engine initialization.")
-              sys.exit(0)
-          if process.poll() is None:
-              process.kill(); process.wait()
-          print(open("fabric-runClient.log", errors="replace").read()[-12000:])
-          sys.exit(1)
+
+          try:
+              os.killpg(process.pid, signal.SIGTERM)
+              process.wait(timeout=20)
+          except (ProcessLookupError, subprocess.TimeoutExpired):
+              try:
+                  os.killpg(process.pid, signal.SIGKILL)
+              except ProcessLookupError:
+                  pass
+              process.wait()
+
+          if not ready:
+              print(log_path.read_text(errors="replace")[-30000:])
+              sys.exit(1)
+
+          server_log = Path("paper-ci/server.log").read_text(errors="replace")
+          if "Accepted FSB handshake from" not in server_log:
+              print("Fabric client logged a handshake response, but Paper did not log the request.")
+              print(server_log[-16000:])
+              sys.exit(1)
+
+          print("Fabric client completed a real C2S/S2C FSB handshake with the Paper plugin.")
           PY
 
       - name: Verify NeoForge JAR dependencies
@@ -171,10 +279,14 @@ jobs:
           print(f"  Access Transformer: {access_transformer_path} contains the ScissorStack visibility rule")
           PY
 
-      - name: Smoke-test NeoForge client
+      - name: Smoke-test NeoForge client against Paper FSB
         run: |
           python3 - <<'PY'
-          import subprocess, time, sys
+          import os
+          import signal
+          import subprocess
+          import sys
+          import time
           from pathlib import Path
 
           config = Path("neoforge/run/config/fml.toml")
@@ -182,10 +294,15 @@ jobs:
           config.write_text("earlyWindowControl = false\n")
           task = ":neoforge:runClient"
           log = open("neoforge-runClient.log", "w")
-          process = subprocess.Popen(["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1", "ALSOFT_DRIVERS=null", "./gradlew", "--no-daemon", task], stdout=log, stderr=subprocess.STDOUT)
+          process = subprocess.Popen(
+              ["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1",
+               "ALSOFT_DRIVERS=null", "./gradlew", "--no-daemon", task,
+               "--args=--quickPlayMultiplayer 127.0.0.1:25565"],
+              stdout=log, stderr=subprocess.STDOUT, start_new_session=True
+          )
           deadline = time.time() + 360
           ready_at = None
-          stable_seconds = 90
+          stable_seconds = 30
           stable = False
 
           while time.time() < deadline:
@@ -218,9 +335,9 @@ jobs:
                       process.wait()
                   sys.exit(1)
 
-              if ready_at is None and "Sound engine started" in content:
+              if ready_at is None and "FSB handshake accepted" in content:
                   ready_at = time.time()
-                  print(f"NeoForge sound engine initialized; checking client stability for {stable_seconds}s.")
+                  print(f"NeoForge completed the Paper FSB handshake; checking stability for {stable_seconds}s.")
 
               if ready_at is not None:
                   if process.poll() is not None:
@@ -232,21 +349,38 @@ jobs:
                   break
 
           if stable:
-              process.terminate()
               try:
+                  os.killpg(process.pid, signal.SIGTERM)
                   process.wait(timeout=20)
-              except subprocess.TimeoutExpired:
-                  process.kill()
+              except (ProcessLookupError, subprocess.TimeoutExpired):
+                  try:
+                      os.killpg(process.pid, signal.SIGKILL)
+                  except ProcessLookupError:
+                      pass
                   process.wait()
-              print(f"NeoForge runClient remained alive for {stable_seconds}s after sound-engine initialization.")
+              server_log = Path("paper-ci/server.log").read_text(errors="replace")
+              if server_log.count("Accepted FSB handshake from") < 2:
+                  print("Paper did not receive both Fabric and NeoForge handshake requests.")
+                  print(server_log[-20000:])
+                  sys.exit(1)
+              print(f"NeoForge runClient completed a real Paper FSB handshake and remained alive for {stable_seconds}s.")
               sys.exit(0)
 
-          if process.poll() is None:
-              process.kill()
-              process.wait()
+          try:
+              os.killpg(process.pid, signal.SIGKILL)
+          except ProcessLookupError:
+              pass
+          process.wait()
           print(open("neoforge-runClient.log", errors="replace").read()[-60000:])
           sys.exit(1)
           PY
+
+      - name: Stop Paper FSB integration server
+        if: always()
+        run: |
+          if [ -f paper-ci/server.pid ]; then
+            kill -- -$(cat paper-ci/server.pid) 2>/dev/null || true
+          fi
 
       - name: Upload Fabric JAR
         if: always() && hashFiles('fabric/build/libs/*fabric-mc.jar') != ''

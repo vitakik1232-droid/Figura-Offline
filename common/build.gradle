@@ -41,6 +41,7 @@ dependencies {
     }
 
     testCompileOnly fileTree(dir: "$rootProject.projectDir/libs", include: '*.jar')
+    testImplementation 'junit:junit:4.13.2'
 
     common(project(path: ":server-common")) { transitive false }
     shadowCommon(project(path: ":server-common")) { transitive false }

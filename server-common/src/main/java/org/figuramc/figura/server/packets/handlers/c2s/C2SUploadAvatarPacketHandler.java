@@ -21,6 +21,7 @@ public class C2SUploadAvatarPacketHandler extends AuthorizedC2SPacketHandler<C2S
         boolean avatarExists = parent.avatarManager().avatarExists(packet.hash());
         if (getNewAvatarsCount(sender, packet.avatarId()) > parent.config().avatarsCountLimit(parent,sender.uuid())) {
             sender.sendPacket(new CloseIncomingStreamPacket(packet.streamId(), StatusCode.TOO_MANY_AVATARS));
+            return;
         }
         if (avatarExists) {
             sender.replaceOrAddOwnedAvatar(packet.avatarId(), packet.hash(), packet.ehash());

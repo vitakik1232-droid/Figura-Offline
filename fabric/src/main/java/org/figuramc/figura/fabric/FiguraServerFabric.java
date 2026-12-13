@@ -2,6 +2,7 @@ package org.figuramc.figura.fabric;
 
 import io.netty.buffer.Unpooled;
 import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +25,10 @@ public class FiguraServerFabric extends FiguraModServer implements DedicatedServ
         init();
         FabricNetworking.init(this::registerHandler, Side.SERVER);
         FiguraServerCommandsFabric.init();
+
+        // FiguraModServer needs the live MinecraftServer before it can send packets.
+        ServerLifecycleEvents.SERVER_STARTED.register(this::finishInitialization);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> close());
     }
 
     public <P extends Packet> void registerHandler(CustomPacketPayload.Type<PayloadWrapper<P>> type) {

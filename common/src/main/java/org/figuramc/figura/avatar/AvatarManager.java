@@ -16,6 +16,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import org.figuramc.figura.FiguraMod;
 import org.figuramc.figura.avatar.local.LocalAvatarLoader;
+import org.figuramc.figura.backend2.FSB;
 import org.figuramc.figura.backend2.NetworkStuff;
 import org.figuramc.figura.config.Configs;
 import org.figuramc.figura.ducks.FiguraEntityRenderStateExtension;
@@ -315,7 +316,9 @@ public class AvatarManager {
 
         FETCHED_USERS.add(id);
 
-        if (EntityUtils.checkInvalidPlayer(id)) {
+        FSB fsb = FSB.instance();
+        boolean fsbConnected = fsb != null && fsb.connected();
+        if (EntityUtils.checkInvalidPlayer(id, fsbConnected)) {
             FiguraMod.debug("Voiding userdata for " + id);
             return;
         }

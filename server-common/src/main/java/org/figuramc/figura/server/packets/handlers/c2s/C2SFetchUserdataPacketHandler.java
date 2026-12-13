@@ -25,6 +25,7 @@ public class C2SFetchUserdataPacketHandler extends AuthorizedC2SPacketHandler<C2
         // its own Figura handshake yet. This avoids a join-order race where an
         // early userdata request permanently leaves the client without that avatar.
         FiguraUser user = manager.getUser(target);
+        parent.logDebug("Serving FSB userdata request from " + sender.uuid() + " for " + target);
         BitSet badges = user.prideBadges();
         sender.sendPacket(new S2CUserdataPacket(packet.transactionId(), target, badges, user.equippedAvatar()));
     }

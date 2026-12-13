@@ -89,6 +89,19 @@ public class EntityUtils {
         return ((PlayerTabOverlayAccessor) Minecraft.getInstance().gui.hud.getTabList()).getThePlayerInfos();
     }
 
+    /**
+     * Offline-mode servers generate name-based UUIDs (version 3). Those UUIDs
+     * are valid for the server-scoped Figura backend, even though they cannot
+     * be used with the global account backend.
+     */
+    public static boolean checkInvalidPlayer(UUID id, boolean fsbConnected) {
+        // The global account backend requires Mojang UUIDv4 identities.
+        // FSB is server-scoped and must also accept offline-mode UUIDv3 identities.
+        if (fsbConnected && id.version() != 4)
+            return false;
+        return checkInvalidPlayer(id);
+    }
+
     public static boolean checkInvalidPlayer(UUID id) {
         if (id.version() != 4)
             return true;
