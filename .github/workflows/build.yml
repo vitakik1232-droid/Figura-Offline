@@ -72,6 +72,12 @@ jobs:
                   content = open("fabric-runClient.log", errors="replace").read()
               except OSError:
                   content = ""
+              fatal_markers = ("IllegalAccessError", "Caught error loading resourcepacks", "[Render thread/FATAL]", "Preparing crash report", "MixinApplyError", "InjectionError")
+              failed_marker = next((marker for marker in fatal_markers if marker in content), None)
+              if failed_marker:
+                  print(f"Client startup emitted fatal marker: {failed_marker}")
+                  print(content[-16000:])
+                  sys.exit(1)
               if "Sound engine started" in content:
                   ready = True
                   break
@@ -110,6 +116,12 @@ jobs:
                   content = open("neoforge-runClient.log", errors="replace").read()
               except OSError:
                   content = ""
+              fatal_markers = ("IllegalAccessError", "Caught error loading resourcepacks", "[Render thread/FATAL]", "Preparing crash report", "MixinApplyError", "InjectionError")
+              failed_marker = next((marker for marker in fatal_markers if marker in content), None)
+              if failed_marker:
+                  print(f"Client startup emitted fatal marker: {failed_marker}")
+                  print(content[-16000:])
+                  sys.exit(1)
               if "Sound engine started" in content:
                   ready = True
                   break
