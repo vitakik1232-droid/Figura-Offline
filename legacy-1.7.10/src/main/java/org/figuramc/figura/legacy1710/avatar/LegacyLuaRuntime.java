@@ -37,6 +37,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
     private final Stack<String> loadingScripts = new Stack<String>();
     private final Map<String, LegacyEvent> events = new LinkedHashMap<String, LegacyEvent>();
     private final Map<String, AnimationState> animations = new LinkedHashMap<String, AnimationState>();
+    private final Map<String, ModelPartState> modelPartStates = new LinkedHashMap<String, ModelPartState>();
 
     private boolean initialized;
     private boolean closed;
@@ -142,6 +143,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
             part.set("visible", LuaValue.valueOf(group.isVisible()));
             part.set("origin", vectorTable(group.getOrigin()));
             part.set("rotation", vectorTable(group.getRotation()));
+            attachModelPartApi(part, group.getId(), group.isVisible());
             for (LegacyAvatarModel.Node child : node.getChildren())
                 addModelNode(part, child);
             parent.set(group.getName(), part);
@@ -159,6 +161,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         part.set("pivot", vectorTable(element.getPivot()));
         part.set("rotation", vectorTable(element.getRotation()));
         part.set("inflate", LuaValue.valueOf(element.getInflate()));
+        attachModelPartApi(part, element.getId(), element.isVisible());
         parent.set(element.getName(), part);
     }
 
@@ -167,6 +170,149 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         for (int i = 0; i < values.length; i++)
             table.set(i + 1, LuaValue.valueOf(values[i]));
         return table;
+    }
+
+    private void attachModelPartApi(final LuaTable part, String id, boolean initiallyVisible) {
+        final ModelPartState state = new ModelPartState(initiallyVisible);
+        if (id != null && !id.isEmpty())
+            modelPartStates.put(id, state);
+
+        part.set("pos", vectorTable(state.position));
+        part.set("rot", vectorTable(state.rotation));
+        part.set("scale", vectorTable(state.scale));
+
+        part.set("setPos", vectorSetter(part, state.position, false, false));
+        part.set("setPosition", vectorSetter(part, state.position, false, false));
+        part.set("setRot", vectorSetter(part, state.rotation, false, false));
+        part.set("setRotation", vectorSetter(part, state.rotation, false, false));
+        part.set("setScale", vectorSetter(part, state.scale, true, true));
+
+        part.set("getPos", vectorGetter(state.position));
+        part.set("getPosition", vectorGetter(state.position));
+        part.set("getRot", vectorGetter(state.rotation));
+        part.set("getRotation", vectorGetter(state.rotation));
+        part.set("getScale", vectorGetter(state.scale));
+
+        part.set("setVisible", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                int offset = args.arg1() == part ? 1 : 0;
+                state.visible = args.arg(offset + 1).checkboolean();
+                part.set("visible", LuaValue.valueOf(state.visible));
+                return part;
+            }
+        });
+        part.set("isVisible", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                return LuaValue.valueOf(state.visible);
+            }
+        });
+        part.set("reset", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                for (int i = 0; i < 3; i++) {
+                    state.position[i] = 0f;
+                    state.rotation[i] = 0f;
+                    state.scale[i] = 1f;
+                }
+                state.visible = true;
+                part.set("pos", vectorTable(state.position));
+                part.set("rot", vectorTable(state.rotation));
+                part.set("scale", vectorTable(state.scale));
+                part.set("visible", LuaValue.TRUE);
+                return part;
+            }
+        });
+    }
+
+    private VarArgFunction vectorSetter(final LuaTable part, final float[] target,
+                                        final boolean uniformSingleValue, final boolean scaleValues) {
+        return new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                int offset = args.arg1() == part ? 1 : 0;
+                LuaValue first = args.arg(offset + 1);
+                if (first.istable()) {
+                    LuaTable vector = first.checktable();
+                    for (int i = 0; i < 3; i++) {
+                        LuaValue component = vector.get(i + 1);
+                        if (!component.isnil())
+                            target[i] = component.checknumber().tofloat();
+                    }
+                } else if (uniformSingleValue && args.narg() - offset == 1) {
+                    float value = first.checknumber().tofloat();
+                    target[0] = value;
+                    target[1] = value;
+                    target[2] = value;
+                } else {
+                    for (int i = 0; i < 3; i++) {
+                        LuaValue component = args.arg(offset + i + 1);
+                        if (!component.isnil())
+                            target[i] = component.checknumber().tofloat();
+                    }
+                }
+
+                if (scaleValues) {
+                    for (int i = 0; i < 3; i++)
+                        if (Float.isNaN(target[i]) || Float.isInfinite(target[i]))
+                            target[i] = 1f;
+                }
+
+                if (target == partStateFor(part).position)
+                    part.set("pos", vectorTable(target));
+                else if (target == partStateFor(part).rotation)
+                    part.set("rot", vectorTable(target));
+                else
+                    part.set("scale", vectorTable(target));
+                return part;
+            }
+        };
+    }
+
+    private VarArgFunction vectorGetter(final float[] target) {
+        return new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                return vectorTable(target);
+            }
+        };
+    }
+
+    private ModelPartState partStateFor(LuaTable part) {
+        LuaValue id = part.get("uuid");
+        return id.isstring() ? modelPartStates.get(id.tojstring()) : null;
+    }
+
+    public boolean isModelPartVisible(String id) {
+        ModelPartState state = modelPartStates.get(id);
+        return state == null || state.visible;
+    }
+
+    public float[] getModelPartPosition(String id) {
+        ModelPartState state = modelPartStates.get(id);
+        return state == null ? new float[]{0f, 0f, 0f} : state.position.clone();
+    }
+
+    public float[] getModelPartRotation(String id) {
+        ModelPartState state = modelPartStates.get(id);
+        return state == null ? new float[]{0f, 0f, 0f} : state.rotation.clone();
+    }
+
+    public float[] getModelPartScale(String id) {
+        ModelPartState state = modelPartStates.get(id);
+        return state == null ? new float[]{1f, 1f, 1f} : state.scale.clone();
+    }
+
+    private static final class ModelPartState {
+        private final float[] position = new float[]{0f, 0f, 0f};
+        private final float[] rotation = new float[]{0f, 0f, 0f};
+        private final float[] scale = new float[]{1f, 1f, 1f};
+        private boolean visible;
+
+        private ModelPartState(boolean visible) {
+            this.visible = visible;
+        }
     }
 
     private void installAnimationGlobals() {
@@ -521,6 +667,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
             event.clear();
         events.clear();
         animations.clear();
+        modelPartStates.clear();
         loadedScripts.clear();
         loadingScripts.clear();
         globals.set("avatar", LuaValue.NIL);

@@ -62,4 +62,42 @@ public class LegacyLuaRuntimeTest {
             runtime.close();
         }
     }
+    @Test
+    public void luaCanModifyModelPartTransformsAndVisibility() throws Exception {
+        File root = folder.newFolder("model-api-avatar");
+        String model =
+                "{"
+                + "\"meta\":{\"format_version\":\"4.0\",\"model_format\":\"free\"},"
+                + "\"elements\":[{"
+                + "\"uuid\":\"body-id\",\"name\":\"Body\",\"type\":\"cube\","
+                + "\"from\":[-1,0,-1],\"to\":[1,2,1],\"faces\":{}"
+                + "}],"
+                + "\"outliner\":[\"body-id\"],"
+                + "\"animations\":[]"
+                + "}";
+        String script =
+                "model.Body:setPos(2, 3, 4)\n"
+                + "model.Body:setRot(10, 20, 30)\n"
+                + "model.Body:setScale(2)\n"
+                + "model.Body:setVisible(false)\n";
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{}".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "model.bbmodel").toPath(),
+                model.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "main.lua").toPath(),
+                script.getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            assertArrayEquals(new float[]{2f, 3f, 4f}, runtime.getModelPartPosition("body-id"), 0.0001f);
+            assertArrayEquals(new float[]{10f, 20f, 30f}, runtime.getModelPartRotation("body-id"), 0.0001f);
+            assertArrayEquals(new float[]{2f, 2f, 2f}, runtime.getModelPartScale("body-id"), 0.0001f);
+            assertFalse(runtime.isModelPartVisible("body-id"));
+        } finally {
+            runtime.close();
+        }
+    }
+
 }

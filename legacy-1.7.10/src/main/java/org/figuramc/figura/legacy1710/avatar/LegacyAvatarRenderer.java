@@ -85,7 +85,8 @@ public final class LegacyAvatarRenderer {
         try {
             if (node.isGroup()) {
                 LegacyAvatarModel.Group group = node.getGroup();
-                if (group == null || !group.isVisible())
+                if (group == null || !group.isVisible()
+                        || runtime != null && !runtime.isModelPartVisible(group.getId()))
                     return;
                 LegacyAnimationController.Transform transform =
                         animatedTransform(model, group.getId(), controller, runtime);
@@ -94,7 +95,8 @@ public final class LegacyAvatarRenderer {
                     renderNode(model, child, controller, runtime);
             } else {
                 LegacyAvatarModel.Element element = node.getElement();
-                if (element == null || !element.isVisible())
+                if (element == null || !element.isVisible()
+                        || runtime != null && !runtime.isModelPartVisible(element.getId()))
                     return;
                 LegacyAnimationController.Transform transform =
                         animatedTransform(model, element.getId(), controller, runtime);
@@ -138,6 +140,12 @@ public final class LegacyAvatarRenderer {
                     controller.sample(animation.getName(), targetId, runtime.getAnimationTime(key));
             result = result.combine(sampled);
         }
+
+        result = result.combine(LegacyAnimationController.Transform.of(
+                runtime.getModelPartPosition(targetId),
+                runtime.getModelPartRotation(targetId),
+                runtime.getModelPartScale(targetId)
+        ));
         return result;
     }
 

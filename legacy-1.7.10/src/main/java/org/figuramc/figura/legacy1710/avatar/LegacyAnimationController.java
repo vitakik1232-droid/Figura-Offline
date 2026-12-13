@@ -316,6 +316,10 @@ public final class LegacyAnimationController {
             this.scale = scale.clone();
         }
 
+        public static Transform of(float[] position, float[] rotation, float[] scale) {
+            return new Transform(position, rotation, scale);
+        }
+
         public static Transform identity() {
             return new Transform(
                     new float[]{0f, 0f, 0f},
