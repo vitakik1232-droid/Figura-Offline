@@ -100,4 +100,35 @@ public class LegacyLuaRuntimeTest {
         }
     }
 
+
+    @Test
+    public void luaCanToggleVanillaPlayerModelParts() throws Exception {
+        File root = folder.newFolder("vanilla-model-api-avatar");
+        String script =
+                "vanilla_model.HEAD:setVisible(false)\n"
+                + "vanilla_model.LEFT_ARM:setVisible(false)\n"
+                + "vanilla_model.PLAYER:setVisible(false)\n"
+                + "vanilla_model.HEAD:setVisible(true)\n";
+        Files.write(new File(root, "avatar.json").toPath(),
+                "{}".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(root, "main.lua").toPath(),
+                script.getBytes(StandardCharsets.UTF_8));
+
+        LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
+        LegacyLuaRuntime runtime = new LegacyLuaRuntime(avatar);
+        try {
+            assertTrue(runtime.initialize());
+            assertTrue(runtime.isVanillaModelPartVisible("HEAD"));
+            assertFalse(runtime.isVanillaModelPartVisible("BODY"));
+            assertFalse(runtime.isVanillaModelPartVisible("LEFT_ARM"));
+            assertFalse(runtime.isVanillaModelPartVisible("RIGHT_ARM"));
+            assertFalse(runtime.isVanillaModelPartVisible("LEFT_LEG"));
+            assertFalse(runtime.isVanillaModelPartVisible("RIGHT_LEG"));
+            assertFalse(runtime.getGlobal("vanilla_model").get("PLAYER")
+                    .get("getVisible").call().checkboolean());
+        } finally {
+            runtime.close();
+        }
+    }
+
 }

@@ -38,6 +38,10 @@ public final class LegacyLuaRuntime implements AutoCloseable {
     private final Map<String, LegacyEvent> events = new LinkedHashMap<String, LegacyEvent>();
     private final Map<String, AnimationState> animations = new LinkedHashMap<String, AnimationState>();
     private final Map<String, ModelPartState> modelPartStates = new LinkedHashMap<String, ModelPartState>();
+    private final Map<String, Boolean> vanillaModelVisibility = new LinkedHashMap<String, Boolean>();
+    private static final String[] VANILLA_MODEL_PARTS = new String[]{
+            "HEAD", "HAT", "BODY", "LEFT_ARM", "RIGHT_ARM", "LEFT_LEG", "RIGHT_LEG"
+    };
 
     private boolean initialized;
     private boolean closed;
@@ -75,6 +79,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
 
         installCoreGlobals();
         installModelGlobals();
+        installVanillaModelGlobals();
         installAnimationGlobals();
         installEvents();
         installScriptFunctions();
@@ -304,6 +309,55 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         private ModelPartState(boolean visible) {
             this.visible = visible;
         }
+    }
+
+
+    private void installVanillaModelGlobals() {
+        LuaTable vanillaModel = new LuaTable();
+        for (String part : VANILLA_MODEL_PARTS)
+            vanillaModel.set(part, createVanillaModelPart(part));
+        vanillaModel.set("PLAYER", createVanillaModelPart("PLAYER"));
+        globals.set("vanilla_model", vanillaModel);
+    }
+
+    private LuaTable createVanillaModelPart(final String name) {
+        final LuaTable part = new LuaTable();
+        part.set("name", LuaValue.valueOf(name));
+        part.set("visible", LuaValue.TRUE);
+        part.set("setVisible", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                int offset = args.arg1() == part ? 1 : 0;
+                boolean visible = args.arg(offset + 1).checkboolean();
+                if ("PLAYER".equals(name)) {
+                    for (String vanillaPart : VANILLA_MODEL_PARTS)
+                        vanillaModelVisibility.put(vanillaPart, visible);
+                } else {
+                    vanillaModelVisibility.put(name, visible);
+                }
+                part.set("visible", LuaValue.valueOf(visible));
+                return part;
+            }
+        });
+        part.set("getVisible", new ZeroArgFunction() {
+            @Override
+            public LuaValue call() {
+                if ("PLAYER".equals(name)) {
+                    for (String vanillaPart : VANILLA_MODEL_PARTS)
+                        if (!isVanillaModelPartVisible(vanillaPart))
+                            return LuaValue.FALSE;
+                    return LuaValue.TRUE;
+                }
+                return LuaValue.valueOf(isVanillaModelPartVisible(name));
+            }
+        });
+        part.set("isVisible", part.get("getVisible"));
+        return part;
+    }
+
+    public boolean isVanillaModelPartVisible(String name) {
+        Boolean visible = vanillaModelVisibility.get(name);
+        return visible == null || visible.booleanValue();
     }
 
     private void installAnimationGlobals() {
@@ -659,12 +713,14 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         events.clear();
         animations.clear();
         modelPartStates.clear();
+        vanillaModelVisibility.clear();
         loadedScripts.clear();
         loadingScripts.clear();
         globals.set("avatar", LuaValue.NIL);
         globals.set("models", LuaValue.NIL);
         globals.set("events", LuaValue.NIL);
         globals.set("animations", LuaValue.NIL);
+        globals.set("vanilla_model", LuaValue.NIL);
     }
 
     private final class LegacyEvent {

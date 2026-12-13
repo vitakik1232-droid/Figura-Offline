@@ -1,6 +1,8 @@
 package org.figuramc.figura.legacy1710.avatar;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.ModelBiped;
+import net.minecraft.client.model.ModelRenderer;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
@@ -29,6 +31,10 @@ public final class LegacyAvatarRenderer {
     }
 
     public static void render(LegacyAvatarPackage avatar, LegacyLuaRuntime runtime) {
+        render(avatar, runtime, null);
+    }
+
+    public static void render(LegacyAvatarPackage avatar, LegacyLuaRuntime runtime, ModelBiped playerModel) {
         if (avatar == null)
             return;
 
@@ -41,13 +47,16 @@ public final class LegacyAvatarRenderer {
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glColor4f(1f, 1f, 1f, 1f);
 
-            // Blockbench model coordinates use 16 units per Minecraft block.
+            // Figura's Blockbench space is 16 units per block, Y-up, and centered
+            // on the feet. Convert it to the vanilla player model coordinate space.
             GL11.glScalef(1f / 16f, 1f / 16f, 1f / 16f);
+            GL11.glRotatef(180f, 0f, 0f, 1f);
+            GL11.glTranslatef(0f, 24f, 0f);
 
             for (LegacyAvatarModel model : avatar.getModels()) {
                 LegacyAnimationController controller = getAnimationController(model);
                 for (LegacyAvatarModel.Node node : model.getOutliner())
-                    renderNode(model, node, controller, runtime);
+                    renderNode(model, node, controller, runtime, playerModel);
             }
         } finally {
             GL11.glPopMatrix();
@@ -77,7 +86,8 @@ public final class LegacyAvatarRenderer {
     }
 
     private static void renderNode(LegacyAvatarModel model, LegacyAvatarModel.Node node,
-                                   LegacyAnimationController controller, LegacyLuaRuntime runtime) {
+                                   LegacyAnimationController controller, LegacyLuaRuntime runtime,
+                                   ModelBiped playerModel) {
         if (node == null)
             return;
 
@@ -88,11 +98,14 @@ public final class LegacyAvatarRenderer {
                 if (group == null || !group.isVisible()
                         || runtime != null && !runtime.isModelPartVisible(group.getId()))
                     return;
+                LegacyVanillaPart vanillaPart = LegacyVanillaPart.fromGroupName(group.getName());
+                if (playerModel != null && vanillaPart != null)
+                    vanillaPart.apply(playerModel);
                 LegacyAnimationController.Transform transform =
                         animatedTransform(model, group.getId(), controller, runtime);
                 applyTransform(group.getOrigin(), group.getRotation(), transform);
                 for (LegacyAvatarModel.Node child : node.getChildren())
-                    renderNode(model, child, controller, runtime);
+                    renderNode(model, child, controller, runtime, playerModel);
             } else {
                 LegacyAvatarModel.Element element = node.getElement();
                 if (element == null || !element.isVisible()
