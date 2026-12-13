@@ -1,6 +1,7 @@
 package org.figuramc.figura.legacy1710.avatar;
 
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.resources.I18n;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
@@ -64,9 +65,10 @@ public final class LegacyActionWheelScreen extends GuiScreen {
         }
 
         String pageTitle = wheel.getCurrentPageTitle();
-        drawCenteredString(fontRendererObj, pageTitle.isEmpty() ? "Action Wheel" : pageTitle,
+        drawCenteredString(fontRendererObj, pageTitle.isEmpty()
+                        ? I18n.format("gui.figura.action_wheel") : pageTitle,
                 centerX, centerY - 4, 0xFFFFFFFF);
-        drawCenteredString(fontRendererObj, "B: close  •  Scroll: page",
+        drawCenteredString(fontRendererObj, I18n.format("gui.figura.action_wheel.hint"),
                 centerX, centerY + 20, 0xFFB7C0CC);
 
         super.drawScreen(mouseX, mouseY, partialTicks);
