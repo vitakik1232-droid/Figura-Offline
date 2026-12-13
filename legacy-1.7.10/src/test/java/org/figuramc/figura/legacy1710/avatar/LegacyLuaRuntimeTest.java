@@ -93,6 +93,11 @@ public class LegacyLuaRuntimeTest {
         try {
             assertTrue(runtime.initialize());
             assertArrayEquals(new float[]{2f, 3f, 4f}, runtime.getModelPartPosition("body-id"), 0.0001f);
+            LuaValue body = runtime.getGlobal("model").get("Body");
+            LuaValue position = body.get("getPos").call();
+            assertEquals(2f, position.get("x").checknumber().tofloat(), 0.0001f);
+            assertEquals(3f, position.get("y").checknumber().tofloat(), 0.0001f);
+            assertEquals(4f, position.get("z").checknumber().tofloat(), 0.0001f);
             assertArrayEquals(new float[]{10f, 20f, 30f}, runtime.getModelPartRotation("body-id"), 0.0001f);
             assertArrayEquals(new float[]{2f, 2f, 2f}, runtime.getModelPartScale("body-id"), 0.0001f);
             assertFalse(runtime.isModelPartVisible("body-id"));

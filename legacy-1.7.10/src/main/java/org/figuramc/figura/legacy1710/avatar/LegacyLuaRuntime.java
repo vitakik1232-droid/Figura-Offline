@@ -456,6 +456,10 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         LuaTable table = new LuaTable();
         for (int i = 0; i < values.length; i++)
             table.set(i + 1, LuaValue.valueOf(values[i]));
+        if (values.length > 0) table.set("x", LuaValue.valueOf(values[0]));
+        if (values.length > 1) table.set("y", LuaValue.valueOf(values[1]));
+        if (values.length > 2) table.set("z", LuaValue.valueOf(values[2]));
+        if (values.length > 3) table.set("w", LuaValue.valueOf(values[3]));
         return table;
     }
 

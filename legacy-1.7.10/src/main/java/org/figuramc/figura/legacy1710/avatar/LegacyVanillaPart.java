@@ -69,12 +69,9 @@ public enum LegacyVanillaPart {
         if (part == null)
             return;
 
-        // The Blockbench rig already contains the standard pivot position.
-        // Move that pivot to the live vanilla position, then apply its rotation.
-        GL11.glTranslatef(part.rotationPointX, part.rotationPointY, part.rotationPointZ);
-        GL11.glRotatef((float) Math.toDegrees(part.rotateAngleZ), 0f, 0f, 1f);
-        GL11.glRotatef((float) Math.toDegrees(part.rotateAngleY), 0f, 1f, 0f);
-        GL11.glRotatef((float) Math.toDegrees(part.rotateAngleX), 1f, 0f, 0f);
+        // Reuse Minecraft's exact part transform order and rotation matrix.
+        // The avatar root is already in model units (1/16 block), so scale=1.
+        part.postRender(1f);
         GL11.glTranslatef(-pivotX, -pivotY, -pivotZ);
     }
 
