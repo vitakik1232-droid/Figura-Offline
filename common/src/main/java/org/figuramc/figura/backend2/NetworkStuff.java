@@ -323,8 +323,10 @@ public class NetworkStuff {
     }
 
     public static void getUser(UserData user) {
-        boolean fetchUser = fsb().isPlayerConnected(user.id) || FiguraMod.isOffline(user.id);
-        if (fsb().connected() && fetchUser) {
+        // The entity is already present in the client world, so ask the server cloud
+        // directly. Do not rely on the handshake player list: it may arrive before
+        // the other player's Figura handshake has completed.
+        if (fsb().connected()) {
             fsb().getUserAndApply(user);
             return;
         }
