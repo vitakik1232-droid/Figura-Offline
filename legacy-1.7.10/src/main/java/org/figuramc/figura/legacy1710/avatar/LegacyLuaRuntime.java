@@ -327,8 +327,10 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         part.set("setVisible", new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs args) {
-                int offset = args.arg1() == part ? 1 : 0;
-                boolean visible = args.arg(offset + 1).checkboolean();
+                if (args.narg() == 0)
+                    throw new LuaError("vanilla_model." + name + ":setVisible expects a boolean");
+                // Accept both Lua call styles: part:setVisible(false) and part.setVisible(false).
+                boolean visible = args.arg(args.narg()).checkboolean();
                 if ("PLAYER".equals(name)) {
                     for (String vanillaPart : VANILLA_MODEL_PARTS)
                         vanillaModelVisibility.put(vanillaPart, visible);

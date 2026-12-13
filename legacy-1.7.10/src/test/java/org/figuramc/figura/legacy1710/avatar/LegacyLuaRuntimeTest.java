@@ -107,7 +107,7 @@ public class LegacyLuaRuntimeTest {
         String script =
                 "vanilla_model.HEAD:setVisible(false)\n"
                 + "vanilla_model.LEFT_ARM:setVisible(false)\n"
-                + "vanilla_model.PLAYER:setVisible(false)\n"
+                + "vanilla_model.PLAYER.setVisible(false)\n"
                 + "vanilla_model.HEAD:setVisible(true)\n";
         Files.write(new File(root, "avatar.json").toPath(),
                 "{}".getBytes(StandardCharsets.UTF_8));
