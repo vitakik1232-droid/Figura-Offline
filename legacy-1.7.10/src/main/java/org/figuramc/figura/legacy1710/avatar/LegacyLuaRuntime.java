@@ -385,7 +385,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         LuaTable item = new LuaTable();
         item.set("name", LuaValue.valueOf(stack.getDisplayName()));
         item.set("count", LuaValue.valueOf(stack.stackSize));
-        item.set("damage", LuaValue.valueOf(stack.getItemDamage()));
+        item.set("damage", LuaValue.valueOf(stack.getItemDamageForDisplay()));
         item.set("empty", LuaValue.FALSE);
         return item;
     }
