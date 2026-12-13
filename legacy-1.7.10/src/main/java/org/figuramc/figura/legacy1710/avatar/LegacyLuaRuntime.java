@@ -698,7 +698,7 @@ public final class LegacyLuaRuntime implements AutoCloseable {
         state.set("solid", LuaValue.valueOf(block.isNormalCube(world, x, y, z)));
         state.set("opaque", LuaValue.valueOf(block.isOpaqueCube()));
         state.set("canProvidePower", LuaValue.valueOf(block.canProvidePower()));
-        state.set("blocksMovement", LuaValue.valueOf(block.getBlocksMovement(world, x, y, z)));
+        state.set("blocksMovement", LuaValue.valueOf(block.getMaterial().blocksMovement()));
 
         state.set("getID", new ZeroArgFunction() {
             @Override
