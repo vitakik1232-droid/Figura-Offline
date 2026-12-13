@@ -527,6 +527,68 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                 return createBlockStateTable(world, pos[0], pos[1], pos[2]);
             }
         });
+        worldTable.set("getBlocks", new VarArgFunction() {
+            @Override
+            public Varargs invoke(Varargs args) {
+                World world = getClientWorld();
+                if (world == null)
+                    return LuaValue.NIL;
+
+                int start = args.arg1() == worldTable ? 2 : 1;
+                int[] min = new int[3];
+                int[] max = new int[3];
+                if (args.arg(start).istable() && args.arg(start + 1).istable()) {
+                    LuaValue first = args.arg(start);
+                    LuaValue second = args.arg(start + 1);
+                    for (int axis = 0; axis < 3; axis++) {
+                        String component = axis == 0 ? "x" : axis == 1 ? "y" : "z";
+                        int coordinate = axis + 1;
+                        double a = vectorComponent(first, component, coordinate);
+                        double b = vectorComponent(second, component, coordinate);
+                        min[axis] = (int) Math.floor(Math.min(a, b));
+                        max[axis] = (int) Math.floor(Math.max(a, b));
+                    }
+                } else if (args.narg() >= start + 5) {
+                    for (int axis = 0; axis < 3; axis++) {
+                        double a = args.arg(start + axis).checkdouble();
+                        double b = args.arg(start + axis + 3).checkdouble();
+                        if (!isFiniteIntCoordinate(a) || !isFiniteIntCoordinate(b))
+                            throw new LuaError("world block region coordinates must be finite integers");
+                        min[axis] = (int) Math.floor(Math.min(a, b));
+                        max[axis] = (int) Math.floor(Math.max(a, b));
+                    }
+                } else {
+                    throw new LuaError("world.getBlocks expects two vectors or six coordinates");
+                }
+
+                for (int axis = 0; axis < 3; axis++) {
+                    if (max[axis] - min[axis] > 8)
+                        throw new LuaError("world.getBlocks region is limited to 9 blocks per axis");
+                }
+
+                LuaTable blocks = new LuaTable();
+                if (min[1] < 0 || max[1] >= world.getHeight())
+                    return blocks;
+                for (int x = min[0] >> 4; x <= max[0] >> 4; x++) {
+                    for (int z = min[2] >> 4; z <= max[2] >> 4; z++) {
+                        if (world.getChunkProvider() == null
+                                || !world.getChunkProvider().chunkExists(x, z))
+                            return blocks;
+                    }
+                }
+
+                int index = 1;
+                for (int x = min[0]; x <= max[0]; x++) {
+                    for (int y = min[1]; y <= max[1]; y++) {
+                        for (int z = min[2]; z <= max[2]; z++) {
+                            blocks.set(index++, createBlockStateTable(world, x, y, z));
+                        }
+                    }
+                }
+                return blocks;
+            }
+        });
+        worldTable.set("getBlock", worldTable.get("getBlockState"));
         worldTable.set("isChunkLoaded", new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs args) {
@@ -659,14 +721,14 @@ public final class LegacyLuaRuntime implements AutoCloseable {
                 z = args.arg(start + 1).checkdouble();
             }
         }
-        if (Double.isNaN(x) || Double.isInfinite(x)
-                || Double.isNaN(y) || Double.isInfinite(y)
-                || Double.isNaN(z) || Double.isInfinite(z)
-                || x < Integer.MIN_VALUE || x > Integer.MAX_VALUE
-                || y < Integer.MIN_VALUE || y > Integer.MAX_VALUE
-                || z < Integer.MIN_VALUE || z > Integer.MAX_VALUE)
+        if (!isFiniteIntCoordinate(x) || !isFiniteIntCoordinate(y) || !isFiniteIntCoordinate(z))
             throw new LuaError("world block position must contain finite integer-range coordinates");
         return new int[]{(int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)};
+    }
+
+    private static boolean isFiniteIntCoordinate(double value) {
+        return !Double.isNaN(value) && !Double.isInfinite(value)
+                && value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
     }
 
     private static boolean isChunkLoaded(World world, int x, int z) {
