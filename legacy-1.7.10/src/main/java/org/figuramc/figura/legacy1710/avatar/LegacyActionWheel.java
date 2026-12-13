@@ -172,6 +172,10 @@ public final class LegacyActionWheel implements AutoCloseable {
         return selected;
     }
 
+    public String getCurrentPageTitle() {
+        return currentPage == null || currentPage.title == null ? "" : currentPage.title;
+    }
+
     public void setSelected(int index) {
         if (!isEnabled() || index < -1 || index > 7)
             selected = -1;

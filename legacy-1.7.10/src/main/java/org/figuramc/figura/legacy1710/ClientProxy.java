@@ -10,6 +10,7 @@ import org.figuramc.figura.legacy1710.avatar.LegacyAvatarManager;
 public final class ClientProxy extends CommonProxy {
     @Override
     public void preInit() {
+        LegacyKeyBindings.register();
         FMLCommonHandler.instance().bus().register(new ClientConnectionEvents());
         FMLCommonHandler.instance().bus().register(new ClientAvatarTickHandler());
         MinecraftForge.EVENT_BUS.register(new LegacyAvatarRenderHandler());
