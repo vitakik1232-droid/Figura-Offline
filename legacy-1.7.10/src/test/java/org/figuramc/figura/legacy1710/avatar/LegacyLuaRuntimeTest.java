@@ -1,5 +1,6 @@
 package org.figuramc.figura.legacy1710.avatar;
 
+import org.luaj.vm2.LuaValue;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
