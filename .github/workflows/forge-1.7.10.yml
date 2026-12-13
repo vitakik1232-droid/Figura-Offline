@@ -35,7 +35,7 @@ jobs:
 
       - name: Build Forge 1.7.10
         working-directory: legacy-1.7.10
-        run: gradle --no-daemon clean build
+        run: gradle --no-daemon clean setupDecompWorkspace build
 
       - name: Upload legacy jar
         uses: actions/upload-artifact@v4

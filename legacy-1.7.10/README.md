@@ -10,9 +10,9 @@ This directory is an isolated legacy Forge build. It deliberately does not use A
 - Gradle: 4.4.1
 - ForgeGradle: GTNH 1.2.11
 
-Use Java 8 and Gradle 4.4.1, then run `gradle clean build` from this directory. The jar is written to `build/libs/`.
+Use Java 8 and Gradle 4.4.1, then run `gradle clean setupDecompWorkspace build` from this directory. The jar is written to `build/libs/`.
 
-The upstream ForgeGradle 1.2 plugin still references a retired Minecraft download endpoint. This project uses the maintained GTNH 1.2.11 fork to avoid that broken download path.
+The upstream ForgeGradle 1.2 plugin still references a retired Minecraft download endpoint. This project uses the maintained GTNH 1.2.11 fork to avoid that broken download path. The decompiled workspace setup task must run before compilation so the legacy Forge binary is present on the compile classpath.
 
 ## Current milestone
 
