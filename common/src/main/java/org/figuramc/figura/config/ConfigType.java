@@ -305,7 +305,45 @@ public abstract class ConfigType<T> {
 
         public KeybindConfig(String name, Category category, String defaultValue) {
             super(name, category, defaultValue);
-            this.keyBind = new ConfigKeyBind(this.name.getString(), InputConstants.getKey(defaultValue), this);
+            this.keyBind = new ConfigKeyBind(this.name.getString(), parseKey(defaultValue), this);
+        }
+
+        /**
+         * Parses key names from both legacy 1.16.5 configs (numeric GLFW codes)
+         * and newer Figura configs (for example "key.keyboard.b").
+         */
+        public static InputConstants.Key parseKey(String value) {
+            if (value == null || value.isEmpty() || "key.keyboard.unknown".equals(value))
+                return InputConstants.UNKNOWN;
+
+            final String keyboardPrefix = "key.keyboard.";
+            if (value.startsWith(keyboardPrefix)) {
+                String suffix = value.substring(keyboardPrefix.length());
+
+                // Newer Minecraft versions serialize letters and digits by name,
+                // while 1.16.5 expects the numeric GLFW key code.
+                if (suffix.length() == 1) {
+                    char key = Character.toLowerCase(suffix.charAt(0));
+                    if (key >= 'a' && key <= 'z')
+                        return InputConstants.getKey((int) Character.toUpperCase(key));
+                    if (key >= '0' && key <= '9')
+                        return InputConstants.getKey((int) key);
+                }
+
+                try {
+                    return InputConstants.getKey(Integer.parseInt(suffix));
+                } catch (NumberFormatException ignored) {
+                    FiguraMod.LOGGER.warn("Unsupported keyboard key name '{}' on Minecraft 1.16.5; binding it to UNKNOWN", value);
+                    return InputConstants.UNKNOWN;
+                }
+            }
+
+            try {
+                return InputConstants.getKey(value);
+            } catch (RuntimeException ignored) {
+                FiguraMod.LOGGER.warn("Unsupported key name '{}' on Minecraft 1.16.5; binding it to UNKNOWN", value);
+                return InputConstants.UNKNOWN;
+            }
         }
 
         @Override
