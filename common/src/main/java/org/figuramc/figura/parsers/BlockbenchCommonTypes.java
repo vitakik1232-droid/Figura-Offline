@@ -556,7 +556,9 @@ public class BlockbenchCommonTypes {
 
             if (keyframes != null)
                 for (Keyframe kf : keyframes) {
-                    if (!(kf instanceof Keyframe.Keyframe3 kf3)) continue;
+                    if (!(kf instanceof Keyframe.Keyframe3)) continue;
+                    Keyframe.Keyframe3 kf3 = (Keyframe.Keyframe3) kf;
+                    if (kf3.channel == null || kf3.data_points == null || kf3.data_points.length == 0 || kf3.data_points[0] == null) continue;
 
                     CompoundTag kfTag = new CompoundTag();
                     kfTag.putFloat("time", kf3.time);
@@ -573,7 +575,7 @@ public class BlockbenchCommonTypes {
                     }
 
                     kfTag.put("pre", pre.toNBT(kf3.channel, transX, transY));
-                    if (kf3.data_points.length > 1) {
+                    if (kf3.data_points.length > 1 && kf3.data_points[1] != null) {
                         Keyframe.Keyframe3.Data post = kf3.data_points[1];
                         kfTag.put("end", post.toNBT(kf3.channel, transX, transY));
                     }
