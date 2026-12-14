@@ -49,7 +49,7 @@ public final class ConfigManager {
                         String obj = object.getAsString();
                         if (config instanceof ConfigType.KeybindConfig) {
                             ConfigType.KeybindConfig keybind = (ConfigType.KeybindConfig) config;
-                            keybind.keyBind.setKey(InputConstants.getKey(obj));
+                            keybind.keyBind.setKey(ConfigType.KeybindConfig.parseKey(obj));
                         } else if (config instanceof ConfigType.InputConfig<?>) {
                             ConfigType.InputConfig<?> input = (ConfigType.InputConfig<?>) config;
                             if (input.inputType.validator.test(obj))
