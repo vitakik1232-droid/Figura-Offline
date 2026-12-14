@@ -28,6 +28,80 @@ jobs:
       - name: Build using Gradle
         run: ./gradlew build
 
+      - name: Install Forge headless graphics dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1 libgl1-mesa-dri libegl1 libegl-mesa0
+
+      - name: Smoke-test Forge client startup
+        run: |
+          python3 - <<'PY'
+          import os
+          import signal
+          import subprocess
+          import sys
+          import time
+          from pathlib import Path
+
+          log_path = Path("forge-runClient.log")
+          log = open(log_path, "w")
+          process = subprocess.Popen(
+              [
+                  "xvfb-run", "-a", "env",
+                  "SDL_VIDEO_FORCE_EGL=1",
+                  "LIBGL_ALWAYS_SOFTWARE=1",
+                  "ALSOFT_DRIVERS=null",
+                  "./gradlew", "--no-daemon", ":forge:runClient",
+              ],
+              stdout=log,
+              stderr=subprocess.STDOUT,
+              start_new_session=True,
+          )
+          deadline = time.time() + 300
+          ready = False
+          fatal_markers = (
+              "ExceptionInInitializerError",
+              'NumberFormatException: For input string: "b"',
+              "[main/FATAL]",
+              "[Render thread/FATAL]",
+              "Preparing crash report",
+              "MixinApplyError",
+              "NoClassDefFoundError",
+          )
+
+          while time.time() < deadline:
+              time.sleep(2)
+              log.flush()
+              content = log_path.read_text(errors="replace")
+              failed = next((marker for marker in fatal_markers if marker in content), None)
+              if failed:
+                  print(f"Forge client failed during startup: {failed}")
+                  break
+              if "Sound engine started" in content:
+                  ready = True
+                  break
+              if process.poll() is not None:
+                  break
+
+          try:
+              os.killpg(process.pid, signal.SIGTERM)
+              process.wait(timeout=15)
+          except (ProcessLookupError, subprocess.TimeoutExpired):
+              try:
+                  os.killpg(process.pid, signal.SIGKILL)
+              except ProcessLookupError:
+                  pass
+              process.wait()
+
+          log.close()
+          content = log_path.read_text(errors="replace")
+          if not ready:
+              print(content[-30000:])
+              sys.exit(1)
+
+          print("Forge runClient reached the initialized sound engine; startup smoke test passed.")
+          PY
+
       - name: Upload Fabric artifacts to GitHub
         uses: actions/upload-artifact@v4
         with:
