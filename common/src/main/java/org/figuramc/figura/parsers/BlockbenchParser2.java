@@ -358,9 +358,13 @@ public class BlockbenchParser2 {
 
                 if (fxAnimator.keyframes != null)
                     for (BlockbenchCommonTypes.Keyframe keyframe : fxAnimator.keyframes) {
-                        if (!keyframe.channel.equalsIgnoreCase("timeline"))
+                        if (keyframe == null || !"timeline".equalsIgnoreCase(keyframe.channel))
                             continue;
-                        if (!(keyframe instanceof BlockbenchCommonTypes.Keyframe.InstructionKeyframe ik))
+                        if (!(keyframe instanceof BlockbenchCommonTypes.Keyframe.InstructionKeyframe))
+                            continue;
+                        BlockbenchCommonTypes.Keyframe.InstructionKeyframe ik =
+                                (BlockbenchCommonTypes.Keyframe.InstructionKeyframe) keyframe;
+                        if (ik.data_points == null || ik.data_points.length == 0 || ik.data_points[0] == null || ik.data_points[0].script == null)
                             continue;
                         CompoundTag kfTag = new CompoundTag();
                         kfTag.putFloat("time", ik.time);
