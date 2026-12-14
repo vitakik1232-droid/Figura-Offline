@@ -296,7 +296,9 @@ public class LegacyLuaRuntimeTest {
         File root = folder.newFolder("sound-api-avatar");
         Files.write(new File(root, "avatar.json").toPath(),
                 "{}".getBytes(StandardCharsets.UTF_8));
-        Files.write(new File(root, "ui", "click.ogg").toPath(),
+        File soundDirectory = new File(root, "ui");
+        assertTrue(soundDirectory.mkdirs() || soundDirectory.isDirectory());
+        Files.write(new File(soundDirectory, "click.ogg").toPath(),
                 new byte[]{'O', 'g', 'g', 'S', 0, 1, 2, 3});
 
         LegacyAvatarPackage avatar = LegacyAvatarFolderLoader.load(root.toPath());
