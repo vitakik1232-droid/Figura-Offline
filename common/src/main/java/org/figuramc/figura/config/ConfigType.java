@@ -325,13 +325,13 @@ public abstract class ConfigType<T> {
                 if (suffix.length() == 1) {
                     char key = Character.toLowerCase(suffix.charAt(0));
                     if (key >= 'a' && key <= 'z')
-                        return InputConstants.getKey((int) Character.toUpperCase(key));
+                        return InputConstants.getKey("key.keyboard." + (int) Character.toUpperCase(key));
                     if (key >= '0' && key <= '9')
-                        return InputConstants.getKey((int) key);
+                        return InputConstants.getKey("key.keyboard." + (int) key);
                 }
 
                 try {
-                    return InputConstants.getKey(Integer.parseInt(suffix));
+                    return InputConstants.getKey(value);
                 } catch (NumberFormatException ignored) {
                     FiguraMod.LOGGER.warn("Unsupported keyboard key name '{}' on Minecraft 1.16.5; binding it to UNKNOWN", value);
                     return InputConstants.UNKNOWN;
