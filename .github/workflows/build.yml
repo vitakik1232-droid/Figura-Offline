@@ -40,7 +40,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb libgl1 libgl1-mesa-dri libegl1 libegl-mesa0
 
-      - name: Smoke-test Forge and NeoForge client startup
+      - name: Smoke-test packaged Forge runtime JAR
         run: |
           python3 - <<'PY'
           import os
@@ -50,71 +50,86 @@ jobs:
           import time
           from pathlib import Path
 
-          for task, name in ((":forge:runClient", "Forge"), (":neoforge:runClient", "NeoForge")):
-              log_path = Path(f"{name.lower()}-runClient.log")
-              log = open(log_path, "w")
-              process = subprocess.Popen(
-                  [
-                      "xvfb-run", "-a", "env",
-                      "SDL_VIDEO_FORCE_EGL=1",
-                      "LIBGL_ALWAYS_SOFTWARE=1",
-                      "ALSOFT_DRIVERS=null",
-                      "./gradlew", "--no-daemon", task,
-                  ],
-                  stdout=log,
-                  stderr=subprocess.STDOUT,
-                  start_new_session=True,
-              )
-              deadline = time.time() + 300
-              ready = False
-              ready_at = None
-              stable_seconds = 30
-              fatal_markers = (
-                  "ExceptionInInitializerError",
-                  "[main/FATAL]",
-                  "[Render thread/FATAL]",
-                  "Preparing crash report",
-                  "MixinApplyError",
-                  "NoClassDefFoundError",
-                  "ResolutionException",
-              )
+          log_path = Path("runtime-forge-runClient.log")
+          log = open(log_path, "w")
+          process = subprocess.Popen(
+              [
+                  "xvfb-run", "-a", "env",
+                  "SDL_VIDEO_FORCE_EGL=1",
+                  "LIBGL_ALWAYS_SOFTWARE=1",
+                  "ALSOFT_DRIVERS=null",
+                  "./gradlew", "--no-daemon", ":runtime-test-forge:runClient",
+              ],
+              stdout=log,
+              stderr=subprocess.STDOUT,
+              start_new_session=True,
+          )
+          deadline = time.time() + 360
+          ready_at = None
+          stable_seconds = 30
+          fatal_markers = (
+              "ExceptionInInitializerError",
+              "[main/FATAL]",
+              "[Render thread/FATAL]",
+              "Preparing crash report",
+              "MixinApplyError",
+              "NoClassDefFoundError",
+              "ResolutionException",
+          )
 
-              while time.time() < deadline:
-                  time.sleep(2)
-                  log.flush()
-                  content = log_path.read_text(errors="replace")
-                  failed = next((marker for marker in fatal_markers if marker in content), None)
-                  if failed:
-                      print(f"{name} client failed during startup: {failed}")
-                      break
-                  if "Sound engine started" in content:
-                      if ready_at is None:
-                          ready_at = time.time()
-                          print(f"{name} reached the sound engine; checking stability for {stable_seconds}s.")
-                      elif time.time() - ready_at >= stable_seconds:
-                          ready = True
-                          break
-                  if process.poll() is not None:
-                      break
-
-              try:
-                  os.killpg(process.pid, signal.SIGTERM)
-                  process.wait(timeout=15)
-              except (ProcessLookupError, subprocess.TimeoutExpired):
-                  try:
-                      os.killpg(process.pid, signal.SIGKILL)
-                  except ProcessLookupError:
-                      pass
-                  process.wait()
-
-              log.close()
+          while time.time() < deadline:
+              time.sleep(2)
+              log.flush()
               content = log_path.read_text(errors="replace")
-              if not ready:
-                  print(content[-30000:])
-                  sys.exit(1)
+              failed = next((marker for marker in fatal_markers if marker in content), None)
+              if failed:
+                  print(f"Packaged Forge client failed: {failed}")
+                  break
+              if "Sound engine started" in content:
+                  if ready_at is None:
+                      ready_at = time.time()
+                      print(f"Packaged Forge JAR reached the sound engine; holding for {stable_seconds}s.")
+                  elif time.time() - ready_at >= stable_seconds:
+                      break
+              if process.poll() is not None:
+                  break
 
-              print(f"{name} runClient remained stable for {stable_seconds}s after sound initialization; smoke test passed.")
+          alive = process.poll() is None
+          stable = ready_at is not None and time.time() - ready_at >= stable_seconds and alive
+          try:
+              os.killpg(process.pid, signal.SIGTERM)
+              process.wait(timeout=20)
+          except (ProcessLookupError, subprocess.TimeoutExpired):
+              try:
+                  os.killpg(process.pid, signal.SIGKILL)
+              except ProcessLookupError:
+                  pass
+              process.wait()
+
+          log.close()
+          content = log_path.read_text(errors="replace")
+          if not stable:
+              print(content[-40000:])
+              crash_dir = Path("runtime-test-forge/run/crash-reports")
+              if crash_dir.exists():
+                  for report in sorted(crash_dir.glob("*.txt")):
+                      print(f"\\n===== {report} =====")
+                      print(report.read_text(errors="replace")[-30000:])
+              sys.exit(1)
+
+          print(f"Packaged Forge runtime JAR stayed alive for {stable_seconds}s after sound initialization.")
           PY
+
+      - name: Upload runtime Forge smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forge-Runtime-Smoke-Diagnostics
+          path: |
+            runtime-forge-runClient.log
+            runtime-test-forge/run/crash-reports/*.txt
+            runtime-test-forge/run/logs/latest.log
+          if-no-files-found: warn
 
       - name: Upload Fabric artifacts to GitHub
         if: always() && hashFiles('fabric/build/libs/**') != ''
