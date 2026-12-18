@@ -31,6 +31,9 @@ jobs:
 
       - name: Build using Gradle
         run: ./gradlew build
+      - name: Validate distributable runtime JARs
+        run: python3 scripts/verify_artifacts.py Fabric Forge NeoForge Spigot
+
 
       - name: Install headless graphics dependencies
         run: |
