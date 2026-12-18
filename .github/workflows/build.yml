@@ -62,6 +62,8 @@ jobs:
           )
           deadline = time.time() + 300
           ready = False
+          ready_at = None
+          stable_seconds = 30
           fatal_markers = (
               "ExceptionInInitializerError",
               'NumberFormatException: For input string: "b"',
@@ -81,8 +83,12 @@ jobs:
                   print(f"Forge client failed during startup: {failed}")
                   break
               if "Sound engine started" in content:
-                  ready = True
-                  break
+                  if ready_at is None:
+                      ready_at = time.time()
+                      print(f"Client reached the sound engine; checking stability for {stable_seconds}s.")
+                  elif time.time() - ready_at >= stable_seconds:
+                      ready = True
+                      break
               if process.poll() is not None:
                   break
 
@@ -111,7 +117,7 @@ jobs:
                   print(latest.read_text(errors="replace")[-30000:])
               sys.exit(1)
 
-          print("Forge runClient reached the initialized sound engine; startup smoke test passed.")
+          print("Forge runClient remained stable for 30s after sound initialization; startup smoke test passed.")
           PY
 
       - name: Upload Forge startup diagnostics
