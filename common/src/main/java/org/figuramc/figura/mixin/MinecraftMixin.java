@@ -5,6 +5,10 @@ import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -45,6 +49,36 @@ public abstract class MinecraftMixin {
 
     @Unique
     private boolean scriptMouseUnlock = false;
+
+    @Unique
+    private static boolean figura$ciConnectStarted;
+
+    @Inject(method = "setScreen", at = @At("TAIL"))
+    private void figura$ciConnectFromTitleScreen(Screen screen, CallbackInfo ci) {
+        if (!Boolean.getBoolean("figura.ciAutoConnect"))
+            return;
+
+        System.out.println("[Figura-CI] Minecraft.setScreen -> " + (screen == null ? "null" : screen.getClass().getName()));
+        if (!(screen instanceof TitleScreen) || figura$ciConnectStarted)
+            return;
+
+        figura$ciConnectStarted = true;
+        Minecraft minecraft = (Minecraft) (Object) this;
+        ServerData server = new ServerData(
+                "Figura FSB CI",
+                "127.0.0.1:25565",
+                ServerData.Type.OTHER
+        );
+        System.out.println("[Figura-CI] Starting ConnectScreen from Minecraft.setScreen");
+        ConnectScreen.startConnecting(
+                screen,
+                minecraft,
+                new ServerAddress("127.0.0.1", 25565),
+                server,
+                false,
+                null
+        );
+    }
 
     @Inject(at = @At("RETURN"), method = "handleKeybinds")
     private void handleKeybinds(CallbackInfo ci) {
