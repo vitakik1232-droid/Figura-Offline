@@ -54,7 +54,6 @@ jobs:
       - name: Validate distributable runtime JARs
         run: python3 scripts/verify_artifacts.py Fabric NeoForge Spigot
 
-      - name: Build all selected targets
       - name: Install headless graphics dependencies
         run: |
           sudo apt-get update
