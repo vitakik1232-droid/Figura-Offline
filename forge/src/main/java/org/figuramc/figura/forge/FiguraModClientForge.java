@@ -29,7 +29,7 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = FiguraMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class FiguraModClientForge extends FiguraMod {
     // keybinds stored here
-    public static List<KeyMapping> KEYBINDS = new ArrayList<>();
+    public static List<KeyMapping> KEYBINDS = ForgeKeybinds.KEYBINDS;
 
     @SubscribeEvent
     public static void onInitializeClient(FMLClientSetupEvent event) {
