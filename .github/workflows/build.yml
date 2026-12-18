@@ -148,7 +148,7 @@ jobs:
               "LIBGL_ALWAYS_SOFTWARE=1",
               "ALSOFT_DRIVERS=null",
               "./gradlew", "--no-daemon", task,
-              "--args=--offlineDeveloperMode --quickPlayMultiplayer 127.0.0.1:25565 --quickPlayPath fsb-quickplay.json",
+              "--args=--offlineDeveloperMode --server 127.0.0.1 --port 25565 --quickPlayMultiplayer 127.0.0.1:25565 --quickPlayPath fsb-quickplay.json",
           ]
           process = subprocess.Popen(
               command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
@@ -305,7 +305,7 @@ jobs:
           process = subprocess.Popen(
               ["xvfb-run", "-a", "env", "SDL_VIDEO_FORCE_EGL=1", "LIBGL_ALWAYS_SOFTWARE=1",
                "ALSOFT_DRIVERS=null", "./gradlew", "--no-daemon", task,
-               "--args=--offlineDeveloperMode --quickPlayMultiplayer 127.0.0.1:25565 --quickPlayPath fsb-quickplay.json"],
+               "--args=--offlineDeveloperMode --server 127.0.0.1 --port 25565 --quickPlayMultiplayer 127.0.0.1:25565 --quickPlayPath fsb-quickplay.json"],
               stdout=log, stderr=subprocess.STDOUT, start_new_session=True
           )
           deadline = time.time() + 360
@@ -389,6 +389,19 @@ jobs:
           if [ -f paper-ci/server.pid ]; then
             kill -- -$(cat paper-ci/server.pid) 2>/dev/null || true
           fi
+
+      - name: Upload client smoke diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Figura-Offline-26.3-Client-Smoke-Diagnostics
+          path: |
+            fabric-runClient.log
+            neoforge-runClient.log
+            fabric/run/logs/latest.log
+            neoforge/run/logs/latest.log
+            paper-ci/server.log
+          if-no-files-found: warn
 
       - name: Upload Fabric JAR
         if: always() && hashFiles('fabric/build/libs/*fabric-mc.jar') != ''
