@@ -44,7 +44,6 @@
         "font.FontSetMixin",
         "font.GlyphStitcherAccessor",
         "font.GlyphStitcherMixin",
-        "gui.CITestQuickConnectMixin",
         "gui.ChatComponentAccessor",
         "gui.ChatComponentMixin",
         "gui.ChatScreenAccessor",
