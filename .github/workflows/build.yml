@@ -67,6 +67,8 @@ jobs:
               )
               deadline = time.time() + 300
               ready = False
+              ready_at = None
+              stable_seconds = 30
               fatal_markers = (
                   "ExceptionInInitializerError",
                   "[main/FATAL]",
@@ -86,8 +88,12 @@ jobs:
                       print(f"{name} client failed during startup: {failed}")
                       break
                   if "Sound engine started" in content:
-                      ready = True
-                      break
+                      if ready_at is None:
+                          ready_at = time.time()
+                          print(f"{name} reached the sound engine; checking stability for {stable_seconds}s.")
+                      elif time.time() - ready_at >= stable_seconds:
+                          ready = True
+                          break
                   if process.poll() is not None:
                       break
 
@@ -107,7 +113,7 @@ jobs:
                   print(content[-30000:])
                   sys.exit(1)
 
-              print(f"{name} runClient reached the initialized sound engine; smoke test passed.")
+              print(f"{name} runClient remained stable for {stable_seconds}s after sound initialization; smoke test passed.")
           PY
 
       - name: Upload Fabric artifacts to GitHub
