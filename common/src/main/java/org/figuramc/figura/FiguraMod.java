@@ -50,7 +50,7 @@ public class FiguraMod {
     public static Component splashText;
     public static boolean parseMessages = true;
     public static boolean processingKeybind;
-    public static KeyMapping.Category FIGURA_KEY_CATEGORY = new KeyMapping.Category(new FiguraIdentifier("keys"));
+    public static KeyMapping.Category FIGURA_KEY_CATEGORY = org.figuramc.figura.config.FiguraKeybindCategory.CATEGORY;
     public static Identifier FIGURA_DEBUG_KEY = new Identifier(MOD_ID, "figura_debug_info");
 
     /* For some reason, the mod menu entrypoint (or something) is able to call this before the Config
