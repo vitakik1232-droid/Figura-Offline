@@ -22,6 +22,15 @@ public class EntityUtilsOfflineUuidTest {
     }
 
     @Test
+    public void unrelatedUuidVersionsRemainInvalidForFsb() {
+        UUID uuidV1 = UUID.fromString("00000000-0000-1000-8000-000000000000");
+        UUID uuidV5 = UUID.fromString("00000000-0000-5000-8000-000000000000");
+
+        assertTrue(EntityUtils.checkInvalidPlayer(uuidV1, true));
+        assertTrue(EntityUtils.checkInvalidPlayer(uuidV5, true));
+    }
+
+    @Test
     public void offlineUuidRemainsInvalidForGlobalBackend() {
         UUID id = offlineUuid();
         assertEquals(3, id.version());
