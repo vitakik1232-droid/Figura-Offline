@@ -14,5 +14,6 @@ include("spigot")
 include("forge")
 include("fabric")
 include("neoforge")
+include("runtime-test-forge")
 
 rootProject.name = "Figura"
