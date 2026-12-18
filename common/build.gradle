@@ -42,6 +42,7 @@ dependencies {
 
     // Test compile only is used to mount sources on an IDE without overriding vanilla classes with Optifine's
     testCompileOnly fileTree(dir: "$rootProject.projectDir/libs", include: '*.jar')
+    testImplementation 'junit:junit:4.13.2'
 
     // Mods
     modCompileOnly "maven.modrinth:iris:$iris"
