@@ -97,10 +97,30 @@ jobs:
           content = log_path.read_text(errors="replace")
           if not ready:
               print(content[-30000:])
+              crash_dir = Path("forge/run/crash-reports")
+              if crash_dir.exists():
+                  for report in sorted(crash_dir.glob("*.txt")):
+                      print(f"\\n===== {report} =====")
+                      print(report.read_text(errors="replace")[-30000:])
+              latest = Path("forge/run/logs/latest.log")
+              if latest.exists():
+                  print("\\n===== forge/run/logs/latest.log =====")
+                  print(latest.read_text(errors="replace")[-30000:])
               sys.exit(1)
 
           print("Forge runClient reached the initialized sound engine; startup smoke test passed.")
           PY
+
+      - name: Upload Forge startup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forge-Startup-Diagnostics
+          path: |
+            forge-runClient.log
+            forge/run/crash-reports/*.txt
+            forge/run/logs/latest.log
+          if-no-files-found: warn
 
       - name: Upload Fabric artifacts to GitHub
         uses: actions/upload-artifact@v4
