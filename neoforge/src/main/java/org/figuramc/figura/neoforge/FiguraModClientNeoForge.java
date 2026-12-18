@@ -27,7 +27,7 @@ import java.util.List;
 @EventBusSubscriber(modid = FiguraMod.MOD_ID, value = Dist.CLIENT)
 public class FiguraModClientNeoForge extends FiguraMod {
     // keybinds stored here
-    public static List<KeyMapping> KEYBINDS = new ArrayList<>();
+    public static List<KeyMapping> KEYBINDS = NeoForgeKeybinds.KEYBINDS;
 
     @SubscribeEvent
     public static void onInitializeClient(FMLClientSetupEvent event) {
