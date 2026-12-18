@@ -3,6 +3,10 @@ architectury {
     forge()
 }
 
+configurations {
+    forge
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
     mappings loom.layered {
