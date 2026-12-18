@@ -35,7 +35,7 @@ public abstract class CITestQuickConnectMixin {
                     ServerData.Type.OTHER
             );
             ConnectScreen.startConnecting(
-                    minecraft.screen,
+                    (Screen) (Object) this,
                     minecraft,
                     new ServerAddress("127.0.0.1", 25565),
                     server,
