@@ -97,7 +97,7 @@ public class EntityUtils {
     public static boolean checkInvalidPlayer(UUID id, boolean fsbConnected) {
         // The global account backend requires Mojang UUIDv4 identities.
         // FSB is server-scoped and must also accept offline-mode UUIDv3 identities.
-        if (fsbConnected && id.version() != 4)
+        if (fsbConnected && id.version() == 3)
             return false;
         return checkInvalidPlayer(id);
     }
