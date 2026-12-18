@@ -96,7 +96,11 @@ def verify(platform: str, jar_path: Path) -> None:
 
 
 def main() -> int:
-    required = ("Fabric", "Forge", "Spigot")
+    allowed = {"Fabric", "Forge", "NeoForge", "Spigot"}
+    required = tuple(sys.argv[1:]) if len(sys.argv) > 1 else ("Fabric", "Forge", "Spigot")
+    if not required or any(platform not in allowed for platform in required):
+        print(f"Usage: {Path(__file__).name} [Fabric] [Forge] [NeoForge] [Spigot]", file=sys.stderr)
+        return 2
     found = {}
     errors = []
 
