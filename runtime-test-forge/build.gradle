@@ -1,0 +1,23 @@
+plugins {
+    id "dev.architectury.loom"
+}
+
+architectury {
+    platformSetupLoomIde()
+    forge()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+    mappings loom.layered {
+        officialMojangMappings()
+    }
+
+    forge "net.minecraftforge:forge:${rootProject.forge_version}"
+
+    // Load the distributable runtime artifact as an ordinary installed mod.
+    modLocalRuntime files(fileTree(
+            dir: "${rootProject.projectDir}/forge/build/libs",
+            include: "*-minecraftforge-mc.jar"
+    ))
+}
