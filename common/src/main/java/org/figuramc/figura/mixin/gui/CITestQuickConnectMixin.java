@@ -23,25 +23,26 @@ public abstract class CITestQuickConnectMixin {
 
     @Inject(method = "init", at = @At("TAIL"))
     private void figura$connectToLocalFsbForCi(CallbackInfo ci) {
-        if (!Boolean.getBoolean("figura.ciAutoConnect") || figura$ciConnectStarted)
+        String flag = System.getProperty("figura.ciAutoConnect", "false");
+        System.out.println("[Figura-CI] TitleScreen.init reached; ciAutoConnect=" + flag);
+        if (!Boolean.parseBoolean(flag) || figura$ciConnectStarted)
             return;
 
         figura$ciConnectStarted = true;
         Minecraft minecraft = Minecraft.getInstance();
-        minecraft.execute(() -> {
-            ServerData server = new ServerData(
-                    "Figura FSB CI",
-                    "127.0.0.1:25565",
-                    ServerData.Type.OTHER
-            );
-            ConnectScreen.startConnecting(
-                    (Screen) (Object) this,
-                    minecraft,
-                    new ServerAddress("127.0.0.1", 25565),
-                    server,
-                    false,
-                    null
-            );
-        });
+        ServerData server = new ServerData(
+                "Figura FSB CI",
+                "127.0.0.1:25565",
+                ServerData.Type.OTHER
+        );
+        System.out.println("[Figura-CI] Starting direct ConnectScreen to 127.0.0.1:25565");
+        ConnectScreen.startConnecting(
+                (Screen) (Object) this,
+                minecraft,
+                new ServerAddress("127.0.0.1", 25565),
+                server,
+                false,
+                null
+        );
     }
 }
