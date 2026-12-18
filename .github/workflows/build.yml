@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - work/offline-fsb-26.3-fabric-neoforge
+      - test/26.3-direct-server-connect
   pull_request:
     branches:
       - work/offline-fsb-26.3-fabric-neoforge
+      - test/26.3-direct-server-connect
 
 concurrency:
   group: figura-offline-26.3-${{ github.run_id }}
