@@ -15,8 +15,10 @@ public class ConfigKeyBind extends KeyMapping {
         super(translationKey, key.getType(), key.getValue(), FiguraMod.MOD_ID);
         this.config = config;
 
-        if (FiguraMod.debugModeEnabled() || !config.disabled)
-           addKeyBind(this);
+        // Do not initialize FiguraMod from config construction: Forge's ModList
+        // is not ready while Minecraft is still initializing its key constants.
+        if (!config.disabled)
+            addKeyBind(this);
     }
 
     @Override
