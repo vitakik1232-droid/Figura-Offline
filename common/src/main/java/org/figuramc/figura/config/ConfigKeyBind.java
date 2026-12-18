@@ -5,18 +5,20 @@ import dev.architectury.injectables.annotations.ExpectPlatform;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
-import org.figuramc.figura.FiguraMod;
+
 
 public class ConfigKeyBind extends KeyMapping {
 
     private final ConfigType.KeybindConfig config;
 
     public ConfigKeyBind(String translationKey, InputConstants.Key key, ConfigType.KeybindConfig config) {
-        super(translationKey, key.getType(), key.getValue(), FiguraMod.FIGURA_KEY_CATEGORY);
+        super(translationKey, key.getType(), key.getValue(), FiguraKeybindCategory.CATEGORY);
         this.config = config;
 
-        if (FiguraMod.debugModeEnabled() || !config.disabled)
-           addKeyBind(this);
+        // Do not initialize FiguraMod here: Forge's ModList is not ready while
+        // Configs and Minecraft's key constants are being initialized.
+        if (!config.disabled)
+            addKeyBind(this);
     }
 
     @Override
